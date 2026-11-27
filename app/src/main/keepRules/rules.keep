@@ -1,0 +1,27 @@
+# Nuntia R8 Keep Rules
+
+# Keep Kotlinx Serialization generated serializers & DTOs
+-keepattributes *Annotation*, InnerClasses
+-dontnote kotlinx.serialization.AnnotationsKt
+-keepclassmembers class kotlinx.serialization.json.** {
+    *** Companion;
+}
+-keepclasseswithmembers class kotlinx.serialization.json.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+-keep,includedescriptorclasses class com.ahxin.nuntia.core.common.backup.**$$serializer { *; }
+-keepclassmembers class com.ahxin.nuntia.core.common.backup.** {
+    *** Companion;
+}
+-keepclasseswithmembers class com.ahxin.nuntia.core.common.backup.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+
+# Keep Room entities & enums used in TypeConverters
+-keep class com.ahxin.nuntia.core.database.** { *; }
+
+# Keep Koin components & ViewModels
+-keep class com.ahxin.nuntia.di.** { *; }
+-keep class * extends androidx.lifecycle.ViewModel {
+    <init>(...);
+}

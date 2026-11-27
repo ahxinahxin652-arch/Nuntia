@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Nuntia</string>
+    <string name="channel_service_name">后台常驻守护</string>
+    <string name="channel_service_desc">用于常驻展示「Nuntia 后台运行中」及最近一次提醒摘要</string>
+    <string name="channel_popup_name">顶部横幅提醒</string>
+    <string name="channel_popup_desc">用于模式 A 通知与模式 B 无悬浮窗权限时的顶部横幅弹出</string>
+    <string name="channel_fullscreen_name">强提醒闹钟</string>
+    <string name="channel_fullscreen_desc">用于模式 C 锁屏亮屏弹窗与响铃控制</string>
+</resources>

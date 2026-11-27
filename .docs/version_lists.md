@@ -1,0 +1,100 @@
+# Nuntia 版本发布历史（Version Lists）
+
+> 按版本号从高到低倒序记录每次迭代的新增、优化与修复内容（遵循 `.docs/code_regular.md` 规范）。
+
+---
+
+## v1.3.1（2026-11-27）· 小迭代
+### 新增（Added）
+- 近 7 日触发日志升级为 SQL 真分页懒加载机制（`ReminderLogDao` / `LogRepository` / `LogsViewModel`）：每批加载 50 条，列表滑近底部自动加载下一批，并支持按结果筛选分页加载与自动同步新日志。
+- 新增单条日志「调试详情」弹窗（`LogsScreen`）：点击任意一条日志可清晰查看日志编号、关联任务 ID、毫秒级计划/实际时间与延迟、完整备注，以及触发瞬间实测的系统权限状态、应用内开关与运行现场，支持一键复制单条调试信息。
+- 权限体检核心权限由 5 项扩展为 6 项，将「后台弹出界面」正式纳入核心权限清单（小米/vivo 等存在独立私有开关的机型如实标注「去核查」并支持快捷跳转权限管理页，原生 Android 跟随悬浮窗状态，且不产生无法消除的首页伪告警）。
+
+### 优化（Changed）
+- 全面精简界面冗余文案：
+  - 移除待办页标题下的「V2.0 规划模块」及「待办清单即将上线」下方的长描述；
+  - 移除设置页各开关选项下的冗长补充说明文案，保持纯粹的一行一项极简风格；
+  - 精简权限体检页顶部策略卡片、分组副标题、各权限项补充词及底部说明，同时完整保留「机型专属保活指引」卡片的全部内容。
+
+---
+
+## v1.3.0（2026-11-27）· 中迭代
+### 新增（Added）
+- 新增精确触发环境与权限快照系统（`TriggerEnvSnapshot` / `TriggerEnvSnapshotCollector`）：每条触发日志实时记录 Android 公开标准 API 可精确验证的权限真值（通知与横幅渠道优先级、精确闹钟、电池无限制、后台受限、App Standby Bucket 待机分组、悬浮窗、全屏通知）、应用内策略开关（常驻守护 / 闹钟级强准点 / 免打扰 / 实际排程模式）及客观运行现场（热分发 vs 冷启动、屏幕状态、省电模式、Doze 状态、Android 11+ 上次进程退出原因），绝不对厂商私有开关做猜测造假。
+- 新增 5 分钟过期不超发策略（`TriggerExpiryPolicy`）：在闹钟触发与排程重算巡检时，超过 5 分钟的过期任务自动跳过补发、续订下一周期，并同步写入带完整现场快照的 `MISSED` 诊断日志。
+- 新增 `.txt` 诊断报告文件导出：支持通过 `FileProvider` 直接「分享 `.txt` 文件」与通过 SAF「保存 `.txt` 到本地」，彻底解决纯文本分享超字数截断问题。
+- Room 数据库平滑升级至 `version = 2`（`MIGRATION_1_2` 为 `reminder_logs` 新增 `env_snapshot` 列），历史数据无损保留。
+
+### 优化（Changed）
+- 重构诊断报告格式化引擎（`DiagnosticsReportFormatter`）：报告头部包含应用版本、设备型号、Android 版本、ROM 策略、实时权限体检与近 7 日统计总览（均值/P95/最大延迟/冷热分发次数）；正文完整输出全部近 7 日记录（不再截断 100 条），每条精确包含计划时间、实际触发时间、延迟与当时现场快照。
+- 优化触发日志页（`LogsScreen`）：支持点击展开查看每条日志的权限与现场明细，筛选栏新增「异常（`FAILED`）」维度。
+
+### 修复（Fixed）
+- 修复系统或国产 ROM 长时间冻结唤醒后，前序过期数小时的任务在后续唤醒时被一并补发打扰用户、并拉偏近 7 日正常延迟统计的问题。
+- 修复导出诊断文本缺少每条记录触发时间戳及截断前 100 条导致无法完整排查的问题。
+
+---
+
+## v1.2.2（2026-11-24）· 小迭代
+### 修复（Fixed）
+- 修复 `release` 构建类型缺少 `signingConfig` 导致产出未签名 `app-release-unsigned.apk`、真机安装报错 `packageInfo is null` 的问题。
+
+### 优化（Changed）
+- 在 `app/build.gradle.kts` 中为 `debug` 与 `release` 统一开启 V1 + V2 + V3 全方案签名（支持读取本地 `keystore.properties` 正式密钥，开发阶段自动回退 `debug` 签名产出可直接安装的 `app-release.apk`）。
+- 在 `.gitignore` 补充屏蔽 `keystore.properties`、`*.jks`、`*.keystore` 防止正式签名密钥误入库。
+- 在 `.docs/code_regular.md` 与 `GEMINI.md` 新增「APK 签名与安装包校验规范（防 `packageInfo is null`）」并纳入交付前 `apksigner verify` 强制校验门禁。
+
+---
+
+## v1.2.1（2026-11-24）· 小迭代
+### 新增（Added）
+- 新增全局统一动效规范系统（`MotionConfig.kt` / `LocalNuntiaMotion`），支持「流畅标准 / 极速轻快 / 关闭动画」三档全局动画配置。
+- 在「设置 → 外观与记录」新增「界面动画」单行设置项，并同步纳入 DataStore 与离线 JSON 备份。
+- 新增项目开发规范 `.docs/code_regular.md`、版本历史 `.docs/version_lists.md` 及根目录 `GEMINI.md` 自动规则加载配置。
+
+### 优化（Changed）
+- 重构主界面导航过渡动画：底部一级 Tab 切换改为无重叠快退后显（彻底消除 700ms 慢渐变导致的重影），二级页面采用丝滑水平侧滑；模式 B 原生轻弹窗淡入时长同步接入全局动画档位。
+
+### 修复（Fixed）
+- 修复冷启动进入「任务」首页时，在 Room 首帧数据返回前短暂闪烁空状态提示卡片（「快速开始」）的问题（引入 `HomeUiState.isLoading` 加载门控及背景色保护）。
+
+---
+
+## v1.2.0（2026-11-24）· 中迭代
+### 新增（Added）
+- 新增 `core/rom/` 多 ROM 分层策略模式适配层：标准原生 Android（Pixel / 三星等）走精简标准路径，小米 / 华为荣耀 / OPPO 一加 / vivo iQOO 自动匹配厂商补丁策略与一键安全跳转。
+- 新增 `NotificationIdRegistry` 与版本化独立通知渠道（`nuntia_daemon_v2` / `nuntia_reminder_popup_v2` / `nuntia_fullscreen_v2`），实现守护通知与业务横幅分组隔离。
+- 在「设置 → 权限与本地数据」新增「闹钟级强准点唤醒」开关（默认开启 `setAlarmClock()`）。
+
+### 优化（Changed）
+- 重写模式 B 轻弹窗（`OverlayPopupManager`）：彻底移除后台 `ComposeView` 与 60fps 进度条动画，改为极简低功耗纯原生 Android View + 单次平滑淡入淡出。
+- 优化 `AlarmReceiver` 为进程内热分发机制：守护服务存活时直接内存回调，消除后台重复拉起 FGS 拦截与冷启动延迟。
+- 简化 Manifest 前台服务声明为稳定单一 `specialUse` 类型，消除后台切换 `foregroundServiceType` 异常。
+
+### 修复（Fixed）
+- 修复退出 Nuntia 界面后 1 分钟定时任务被 Doze / 国产 ROM 节流导致不触发（无声/无震/无弹窗）的 P0 问题。
+- 修复模式 A 提醒复用固定通知 ID 导致第二次起不再弹出顶部横幅以及与常驻通知折叠干扰的问题，确保每次先清旧条再以全新 ID 弹出横幅且仅留最新 1 条。
+
+---
+
+## v1.1.0（2026-11-24）· 中迭代
+### 新增（Added）
+- 升级 `ReminderForegroundService` 为同进程常驻后台守护服务（`START_STICKY`），通知栏常驻展示「Nuntia 后台运行中」及动态下次提醒摘要，空闲 0% CPU / 0 WakeLock。
+- 在「设置 → 权限与本地数据」新增「后台常驻守护」开关（默认开启）。
+- 为全部核心类补齐规范中文 KDoc 类注释（`@description`、`@author Ahxin`、`@date`）。
+
+### 优化（Changed）
+- 将 Cron 引擎从 6 位秒级重构为标准 5 位分钟级（`分 时 日 月 周`），优化系统功耗并防止高频唤醒限流，同时保留历史 6 位表达式自动剥离秒位兼容与「5 秒后测试触发」。
+
+### 修复（Fixed）
+- 修复 `AudioVibrationEngine` 有限次播音缺少 `try/finally` 兜底及服务缺少 45s 看门狗导致队列永久挂起、通知栏卡死在「Nuntia 提醒执行中」的问题。
+- 修复系统提前数百毫秒唤醒时续订基准未取 `maxOf(now, scheduled)` 导致的同周期重复触发问题。
+
+---
+
+## v1.0.0（2026-11-24）· 初始发布
+### 新增（Added）
+- 完成 Nuntia 离线精准定时提醒 Android 应用首个完整 MVP（Kotlin 2.2 + Jetpack Compose + Material 3 + Room + DataStore + Koin）。
+- 实现纯 Kotlin 自研 Cron 调度引擎、自定义起止时间的全局睡眠免打扰（零无效唤醒）、全局临时暂停、单次跳过与 Snooze 60s 周期去重。
+- 实现三态提醒展示形态（模式 A 无界面、模式 B 亮屏轻弹窗、模式 C 锁屏全屏强提醒与水平右滑/长按防误触关闭）、5 款内置无版权合成 WAV 音效、SAF 自定义音频导入与通话避让。
+- 实现极简三栏底部导航（任务 / 待办 V2.0 占位 / 设置）、小米笔记风单行分组设置页、触发日志与 7 日 ROM 延迟诊断页、上架合规权限体检页及 JSON 离线备份导入导出。

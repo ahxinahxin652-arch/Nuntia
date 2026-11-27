@@ -1,0 +1,89 @@
+package com.ahxin.nuntia.core.scheduler
+
+import android.app.AlarmManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import com.ahxin.nuntia.core.common.NuntiaClock
+import com.ahxin.nuntia.core.cron.CronTriggerCalculator
+import com.ahxin.nuntia.core.database.CronTaskDao
+import com.ahxin.nuntia.core.database.LogRepository
+import com.ahxin.nuntia.core.database.ReminderLogResult
+import com.ahxin.nuntia.core.database.ReminderUiMode
+import com.ahxin.nuntia.core.datastore.UserPreferencesRepository
+import com.ahxin.nuntia.core.diagnostics.TriggerEnvSnapshot
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.inject
+
+/**
+ * 系统异常恢复广播接收器（抗重启、抗改时区、抗应用覆盖更新）。
+ *
+ * @description 监听开机完成、修改时间/时区、应用覆盖安装及精确闹钟授权恢复广播，基于当前时间重算未来触发点并重新注册闹钟（绝不补发历史错过提醒），若开启常驻守护则同步拉起守护通知。
+ * @author Ahxin
+ * @date 2026-11-24
+ */
+class SystemBootReceiver : BroadcastReceiver(), KoinComponent {
+
+    private val taskDao: CronTaskDao by inject()
+    private val logRepository: LogRepository by inject()
+    private val prefsRepo: UserPreferencesRepository by inject()
+    private val alarmScheduler: AlarmScheduler by inject()
+    private val clock: NuntiaClock by inject()
+
+    override fun onReceive(context: Context, intent: Intent) {
+        val action = intent.action ?: return
+        val validActions = setOf(
+            Intent.ACTION_BOOT_COMPLETED,
+            Intent.ACTION_TIME_CHANGED,
+            Intent.ACTION_TIMEZONE_CHANGED,
+            Intent.ACTION_MY_PACKAGE_REPLACED,
+            AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED
+        )
+        if (action !in validActions) return
+
+        val pendingResult = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val now = clock.nowMillis()
+                val zone = clock.currentZoneId()
+                val policy = prefsRepo.getSnapshot().toScheduleWindowPolicy(now)
+                val tasks = taskDao.getEnabledTasks()
+
+                for (task in tasks) {
+                    val prevNext = task.nextTriggerAt
+                    if (prevNext != null && prevNext < now - 60_000L) {
+                        logRepository.recordLog(
+                            taskId = task.id,
+                            taskTitle = task.title,
+                            scheduledAt = prevNext,
+                            triggeredAt = now,
+                            result = ReminderLogResult.MISSED,
+                            detailNote = "系统事件恢复 ($action) 时发现已错过原计划时间，未补发",
+                            dispatchPath = TriggerEnvSnapshot.DISPATCH_SYSTEM_RECOVERY,
+                            taskUseAlarmClock = task.useAlarmClock,
+                            isFullscreenMode = task.uiMode == ReminderUiMode.FULLSCREEN_FLASH
+                        )
+                    }
+                    val recomputed = CronTriggerCalculator.computeNextTriggerMillis(
+                        cronExpr = task.cronExpr,
+                        nowMillis = now,
+                        zoneId = zone,
+                        bypassDnd = task.bypassDnd,
+                        skipNext = task.skipNext,
+                        policy = policy
+                    )
+                    taskDao.updateScheduleState(task.id, recomputed, task.skipNext, now)
+                    if (task.snoozedUntil != null && task.snoozedUntil < now - 60_000L) {
+                        taskDao.updateSnoozeState(task.id, null, 0, now)
+                    }
+                }
+                alarmScheduler.rescheduleNext()
+            } finally {
+                pendingResult.finish()
+            }
+        }
+    }
+}
