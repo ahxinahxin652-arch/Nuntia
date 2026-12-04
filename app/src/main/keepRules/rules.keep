@@ -25,3 +25,10 @@
 -keep class * extends androidx.lifecycle.ViewModel {
     <init>(...);
 }
+
+# Prevent R8 from repackaging Kotlin stdlib package-private multifile facade chains across packages
+-keep,allowshrinking class kotlin.sequences.SequencesKt__*
+-keep,allowshrinking class kotlin.collections.CollectionsKt__*
+-keep,allowshrinking class kotlin.text.StringsKt__*
+-keep,allowshrinking class kotlin.io.FilesKt__*
+-keep,allowshrinking class kotlin.LazyKt__*

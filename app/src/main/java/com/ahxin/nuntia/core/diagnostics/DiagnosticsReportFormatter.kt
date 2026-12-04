@@ -60,11 +60,34 @@ object DiagnosticsReportFormatter {
                 it?.dispatchPath == TriggerEnvSnapshot.DISPATCH_FGS_BLOCKED
         }
         val hotCount = parsedSnapshots.values.count { it?.dispatchPath == TriggerEnvSnapshot.DISPATCH_HOT }
+        val apiAlarmClockCount = parsedSnapshots.values.count {
+            it?.actualAlarmApi == TriggerEnvSnapshot.API_SET_ALARM_CLOCK
+        }
+        val apiExactIdleCount = parsedSnapshots.values.count {
+            it?.actualAlarmApi == TriggerEnvSnapshot.API_SET_EXACT_AND_ALLOW_WHILE_IDLE
+        }
+        val apiInexactCount = parsedSnapshots.values.count {
+            it?.actualAlarmApi == TriggerEnvSnapshot.API_SET_AND_ALLOW_WHILE_IDLE
+        }
+        val apiUnrecordedCount = parsedSnapshots.values.count {
+            it != null && it.actualAlarmApi.isNullOrBlank()
+        }
 
         sb.appendLine("--- 近 7 日统计总览 ---")
         sb.appendLine("记录总数：${logs.size} 条（自动完成 ${logs.count { it.result == ReminderLogResult.AUTO_COMPLETED }} / 用户关闭 ${logs.count { it.result == ReminderLogResult.USER_DISMISSED }} / 降级 ${logs.count { it.result == ReminderLogResult.DEGRADED }} / 错过不超发 ${logs.count { it.result == ReminderLogResult.MISSED }} / 跳过 ${logs.count { it.result == ReminderLogResult.SKIPPED }} / 稍后 ${logs.count { it.result == ReminderLogResult.SNOOZED }} / 超时 ${logs.count { it.result == ReminderLogResult.TIMEOUT }} / 异常 ${logs.count { it.result == ReminderLogResult.FAILED }}）")
         sb.appendLine("正常延迟：均值 ${formatDelay(avgDelay)} | P95 ${formatDelay(p95Delay)} | 最大 ${formatDelay(maxDelay)}")
         sb.appendLine("唤醒统计：热分发 $hotCount 次 | 冷启动/受限 $coldCount 次 | 无快照历史记录 ${parsedSnapshots.values.count { it == null }} 条")
+        val apiSummaryParts = mutableListOf(
+            "setAlarmClock $apiAlarmClockCount 次",
+            "setAndAllowWhileIdle $apiInexactCount 次"
+        )
+        if (apiExactIdleCount > 0) {
+            apiSummaryParts.add(1, "setExactAndAllowWhileIdle $apiExactIdleCount 次(历史)")
+        }
+        if (apiUnrecordedCount > 0) {
+            apiSummaryParts.add("旧版未记API $apiUnrecordedCount 次")
+        }
+        sb.appendLine("API 统计：${apiSummaryParts.joinToString(" | ")}")
         sb.appendLine()
         sb.appendLine("--- 详细触发日志（按实际触发时间倒序，完整记录） ---")
 
@@ -83,7 +106,7 @@ object DiagnosticsReportFormatter {
             }
             val snap = parsedSnapshots[log.id]
             if (snap != null) {
-                sb.appendLine("     现场：${snap.toCompactSummary()}")
+                sb.appendLine("     现场：${snap.toCompactSummary(taskScheduledAt = log.scheduledAt, zoneId = zoneId)}")
             } else {
                 sb.appendLine("     现场：历史版本记录（无触发时权限快照）")
             }

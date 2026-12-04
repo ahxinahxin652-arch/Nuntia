@@ -26,6 +26,7 @@ class AlarmReceiver : BroadcastReceiver(), KoinComponent {
         const val ACTION_ALARM_TRIGGERED = "com.ahxin.nuntia.action.ALARM_TRIGGERED"
         const val EXTRA_SCHEDULED_AT = "extra_scheduled_at"
         const val EXTRA_TEST_TASK_ID = "extra_test_task_id"
+        const val EXTRA_ALARM_API = "extra_alarm_api"
     }
 
     private val logRepository: LogRepository by inject()
@@ -34,9 +35,10 @@ class AlarmReceiver : BroadcastReceiver(), KoinComponent {
         if (intent.action != ACTION_ALARM_TRIGGERED) return
         val scheduledAt = intent.getLongExtra(EXTRA_SCHEDULED_AT, System.currentTimeMillis())
         val testTaskId = intent.getLongExtra(EXTRA_TEST_TASK_ID, -1L).takeIf { it > 0L }
+        val alarmApi = intent.getStringExtra(EXTRA_ALARM_API)
 
         // 优先进程内热分发：常驻守护存活时零冷启动延迟、零后台启动 FGS 异常
-        if (ReminderForegroundService.dispatchAlarmIfAlive(scheduledAt, testTaskId)) {
+        if (ReminderForegroundService.dispatchAlarmIfAlive(scheduledAt, testTaskId, alarmApi)) {
             return
         }
 
@@ -44,6 +46,9 @@ class AlarmReceiver : BroadcastReceiver(), KoinComponent {
             action = ReminderForegroundService.ACTION_TRIGGER_DUE
             putExtra(ReminderForegroundService.EXTRA_SCHEDULED_AT, scheduledAt)
             putExtra(ReminderForegroundService.EXTRA_DISPATCH_PATH, TriggerEnvSnapshot.DISPATCH_COLD)
+            if (alarmApi != null) {
+                putExtra(ReminderForegroundService.EXTRA_ALARM_API, alarmApi)
+            }
             if (testTaskId != null) {
                 putExtra(ReminderForegroundService.EXTRA_TEST_TASK_ID, testTaskId)
             }
@@ -62,7 +67,10 @@ class AlarmReceiver : BroadcastReceiver(), KoinComponent {
                         triggeredAt = System.currentTimeMillis(),
                         result = ReminderLogResult.FAILED,
                         detailNote = "系统拦截后台启动前台服务：${err.javaClass.simpleName}",
-                        dispatchPath = TriggerEnvSnapshot.DISPATCH_FGS_BLOCKED
+                        dispatchPath = TriggerEnvSnapshot.DISPATCH_FGS_BLOCKED,
+                        actualAlarmApi = alarmApi,
+                        wakingAlarmAt = scheduledAt,
+                        deliveryApi = TriggerEnvSnapshot.DELIVERY_FGS_BLOCKED
                     )
                 } finally {
                     pending.finish()

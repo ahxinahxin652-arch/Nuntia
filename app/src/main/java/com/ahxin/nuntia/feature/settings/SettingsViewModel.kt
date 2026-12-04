@@ -92,13 +92,6 @@ class SettingsViewModel(
         }
     }
 
-    fun setPreferAlarmClockScheduling(prefer: Boolean) {
-        viewModelScope.launch {
-            prefsRepo.setPreferAlarmClockScheduling(prefer)
-            taskRepository.recalculateAllAndReschedule()
-        }
-    }
-
     fun setDndConfig(enabled: Boolean, startMinute: Int, endMinute: Int) {
         viewModelScope.launch {
             prefsRepo.setDndConfig(enabled, startMinute, endMinute)

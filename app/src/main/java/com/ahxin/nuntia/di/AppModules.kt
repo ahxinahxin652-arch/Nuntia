@@ -76,7 +76,7 @@ val dataModule = module {
 }
 
 val schedulerModule = module {
-    single { AlarmScheduler(androidContext(), get(), get(), get(), get(), get()) } bind AlarmRescheduler::class
+    single { AlarmScheduler(androidContext(), get(), get(), get(), get()) } bind AlarmRescheduler::class
     single { ReminderQueueManager() }
     single { ReminderAlertStateHolder() }
     single { NotificationIdRegistry() }

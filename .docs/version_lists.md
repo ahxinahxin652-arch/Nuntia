@@ -4,6 +4,34 @@
 
 ---
 
+## v1.3.4（2026-12-02）· 小迭代
+### 修复（Fixed）
+- **修复 Release 版冷启动即闪退（`IllegalAccessError`）**：解决 AGP `9.5.2` + R8 在对 `kotlin.**` 执行 `packageScope` 激进重打包时，将 Kotlin 标准库多文件门面继承链中的子类 `kotlin.sequences.SequencesKt___SequencesJvmKt` 重打包到根包，而其父类 `kotlin.sequences.SequencesKt__SequenceBuilderKt` 仍保留在 `kotlin.sequences` 包且维持 package-private 可见性，导致冷启动初始化协程 `Dispatchers.Main`（`MainDispatcherLoader`）时触发 `java.lang.IllegalAccessError: Class kotlin.sequences.d extended by class gy1 is inaccessible` 的严重缺陷。
+- **收敛 R8 `packageScope` 并补充 Kotlin 标准库多文件门面保活规则**：将 `kotlin.**` 从 `app/build.gradle.kts` 的 `release.optimization.packageScope` 中移出（保留 `androidx.**` 与 `kotlinx.**` 的包级优化），并在 `app/src/main/keepRules/rules.keep` 补充 `SequencesKt__*`、`CollectionsKt__*`、`StringsKt__*`、`FilesKt__*`、`LazyKt__*` 的 `-keep,allowshrinking` 防御性规则，杜绝跨包访问非公开父类问题。
+
+---
+
+## v1.3.3（2026-12-01）· 小迭代
+### 优化（Changed）
+- **全量强制统一 `AlarmManager.setAlarmClock()` 准点调度（方案 A）**：基于 Android 16 + 小米 HyperOS 对照实验数据（开启电池无限制后 `setExactAndAllowWhileIdle()` 依然存在 85.7% 漏报，而 `setAlarmClock()` 保持 129/129 零漏报），移除 `AlarmScheduler` 中的 `setExactAndAllowWhileIdle()` 分支，全局所有定时任务统一强制使用最高优先级 `setAlarmClock()`（仅在用户撤回 `SCHEDULE_EXACT_ALARM` 权限时自动降级 `setAndAllowWhileIdle()`）。
+- **清理两处高风险冗余开关**：移除设置页的全局「闹钟级强准点唤醒」开关（`SettingsScreen` / `SettingsViewModel` / `UserPreferences`）与任务编辑页的单任务「闹钟级强抗休眠调度」开关（`TaskEditorScreen` / `TaskEditorViewModel`），同步简化 `RomCompatStrategy` 接口与 `AlarmScheduler` 依赖，界面更极简且彻底消除单槽队头阻塞风险。
+- **保持历史数据完全兼容**：Room 数据库保持 `version = 2` 无损升级（`CronTaskEntity.useAlarmClock` 统一收敛为 `true`）；历史 JSON 备份中的旧开关字段导入时自动安全忽略；诊断日志与 `.txt` 报告保留对旧版 `setExactAndAllowWhileIdle` 历史记录的解析与展示。
+
+---
+
+## v1.3.2（2026-11-30）· 小迭代
+### 新增（Added）
+- 触发日志与诊断快照全面记录底层实际调用的系统 API（`TriggerEnvSnapshot` / `AlarmScheduler` / `AlarmReceiver` / `ReminderForegroundService`）：
+  - 通过 `PendingIntent` 透传**实际唤醒闹钟 API**（`AlarmManager.setAlarmClock` / `AlarmManager.setExactAndAllowWhileIdle` / `AlarmManager.setAndAllowWhileIdle`，跨进程冷启动依然准确）与**批次闹钟原定时间**；
+  - 记录单任务期望 API（`taskExpectedApi`），当发生队头阻塞导致实际唤醒 API 与任务期望不一致时自动高亮标注；
+  - 记录提醒触发后的**实际呈递 API**（如 `WindowManager.addView(NativeOverlay)`、`NotificationManager.notify(Banner/LockscreenDegraded/OverlayDegraded/QueueDegraded)`、`NotificationManager.FullScreenIntent`、`FullScreenIntent+startActivity`、`AudioVibrationEngine(NoUI)`、`Skipped(Expired>5m)` 等）与分发方式 API（`InProcess` / `startForegroundService`）。
+- `.txt` 诊断报告总览新增「API 统计」汇总行（按 `setAlarmClock` / `setExactAndAllowWhileIdle` / `setAndAllowWhileIdle` 精确计数），并在每条记录现场行输出 `唤醒API=` 与 `呈递API=` 明细。
+
+### 优化（Changed）
+- 优化日志列表与单条「调试详情」弹窗（`LogsScreen`）：列表项直接展示实际唤醒 API 简称，详情面板结构化展示实际唤醒 API、批次闹钟原定时间、期望 API 偏差告警与提醒呈递 API；完全向后兼容旧版无 API 字段的历史 JSON 快照，无需数据库结构升级。
+
+---
+
 ## v1.3.1（2026-11-27）· 小迭代
 ### 新增（Added）
 - 近 7 日触发日志升级为 SQL 真分页懒加载机制（`ReminderLogDao` / `LogRepository` / `LogsViewModel`）：每批加载 50 条，列表滑近底部自动加载下一批，并支持按结果筛选分页加载与自动同步新日志。

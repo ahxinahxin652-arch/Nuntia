@@ -80,16 +80,18 @@ class LogRepository(
         detailNote: String? = null,
         envSnapshotJson: String? = null,
         dispatchPath: String? = null,
-        taskUseAlarmClock: Boolean? = null,
-        isFullscreenMode: Boolean = false
+        actualAlarmApi: String? = null,
+        wakingAlarmAt: Long? = null,
+        deliveryApi: String? = null
     ) {
         val collector = snapshotCollector
         val resolvedSnapshotJson = envSnapshotJson ?: if (collector != null && dispatchPath != null) {
             runCatching {
                 collector.collect(
                     dispatchPath = dispatchPath,
-                    taskUseAlarmClock = taskUseAlarmClock,
-                    isFullscreenMode = isFullscreenMode
+                    actualAlarmApi = actualAlarmApi,
+                    wakingAlarmAt = wakingAlarmAt,
+                    deliveryApi = deliveryApi
                 ).toJson()
             }.getOrNull()
         } else {

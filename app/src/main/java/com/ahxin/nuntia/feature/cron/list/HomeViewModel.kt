@@ -141,7 +141,7 @@ class HomeViewModel(
                     else -> ReminderUiMode.NONE
                 },
                 bypassDnd = template.bypassDnd,
-                useAlarmClock = template.isInfinite
+                useAlarmClock = true
             )
             taskRepository.saveTask(entity)
         }

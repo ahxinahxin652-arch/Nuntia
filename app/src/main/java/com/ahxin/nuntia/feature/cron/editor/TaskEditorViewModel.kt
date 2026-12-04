@@ -60,7 +60,6 @@ data class TaskEditorUiState(
     val vibrateEnabled: Boolean = true,
     val vibrationPattern: VibrationPattern = VibrationPattern.SHORT,
     val bypassDnd: Boolean = false,
-    val useAlarmClock: Boolean = false,
     val isSaving: Boolean = false,
     val errorMessage: String? = null
 ) {
@@ -122,8 +121,7 @@ class TaskEditorViewModel(
                     fadeInMs = task.fadeInMs,
                     vibrateEnabled = task.vibrateEnabled,
                     vibrationPattern = task.vibrationPattern,
-                    bypassDnd = task.bypassDnd,
-                    useAlarmClock = task.useAlarmClock
+                    bypassDnd = task.bypassDnd
                 )
             }
             revalidate(normalizedCron)
@@ -163,8 +161,7 @@ class TaskEditorViewModel(
                 audioType = AudioType.BUILT_IN,
                 audioUri = if (preset.isInfinite) BuiltInSound.ALARM_BELL.key else BuiltInSound.WATER_DROP.key,
                 audioChannel = if (preset.isInfinite) AudioChannel.ALARM else AudioChannel.NOTIFICATION,
-                bypassDnd = preset.bypassDnd,
-                useAlarmClock = preset.isInfinite
+                bypassDnd = preset.bypassDnd
             )
         }
         revalidate(preset.cronExpr)
@@ -183,7 +180,6 @@ class TaskEditorViewModel(
             current.copy(
                 repeatMode = mode,
                 uiMode = nextUi,
-                useAlarmClock = if (mode == RepeatMode.INFINITE) true else current.useAlarmClock,
                 audioChannel = if (mode == RepeatMode.INFINITE) AudioChannel.ALARM else current.audioChannel
             )
         }
@@ -261,12 +257,6 @@ class TaskEditorViewModel(
         _uiState.update { it.copy(bypassDnd = bypass) }
     }
 
-    fun setUseAlarmClock(use: Boolean) {
-        _uiState.update { current ->
-            if (current.repeatMode == RepeatMode.INFINITE) current else current.copy(useAlarmClock = use)
-        }
-    }
-
     fun setShowSilentNotification(show: Boolean) {
         _uiState.update { it.copy(showSilentNotification = show) }
     }
@@ -306,7 +296,7 @@ class TaskEditorViewModel(
         cronExpr = CronParser.normalizeToFiveField(s.cronExpr),
         isEnabled = true,
         bypassDnd = s.bypassDnd,
-        useAlarmClock = s.useAlarmClock,
+        useAlarmClock = true,
         repeatMode = s.repeatMode,
         repeatCount = s.repeatCount,
         repeatIntervalMs = s.repeatIntervalMs,

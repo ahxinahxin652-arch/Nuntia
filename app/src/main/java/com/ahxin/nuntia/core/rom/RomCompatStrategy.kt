@@ -5,7 +5,7 @@ import android.content.Intent
 /**
  * 安卓系统与国产定制 ROM 兼容性策略接口（Strategy Pattern）。
  *
- * @description 将原生 Android 标准路径与国产魔改 ROM 适配补丁彻底解耦：涵盖闹钟唤醒级别决策、SystemUI 防吞弹窗重发间隔、后台弹出界面专项提示及厂商自启动管理安全跳转。
+ * @description 将原生 Android 标准路径与国产魔改 ROM 适配补丁彻底解耦：涵盖 SystemUI 防吞弹窗重发间隔、后台弹出界面专项提示及厂商自启动管理安全跳转。
  * @author Ahxin
  * @date 2026-11-24
  */
@@ -28,15 +28,6 @@ interface RomCompatStrategy {
 
     /** 当前机型的针对性保活图文步骤说明 */
     val keepAliveGuideSteps: String
-
-    /**
-     * 决策当前批次闹钟是否使用系统最高优先级 setAlarmClock()。
-     */
-    fun resolveUseAlarmClock(
-        taskUseAlarmClock: Boolean,
-        globalPreferAlarmClock: Boolean,
-        isFullscreenMode: Boolean
-    ): Boolean = isFullscreenMode || taskUseAlarmClock || globalPreferAlarmClock
 
     /**
      * 返回当前厂商自启动 / 后台管理页面的候选跳转 Intent 列表（按优先级尝试，不可用时自动回退至系统应用详情页）。

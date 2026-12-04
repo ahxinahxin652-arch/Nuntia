@@ -46,7 +46,7 @@ data class CronTaskEntity(
     val bypassDnd: Boolean = false,
 
     @ColumnInfo(name = "use_alarm_clock")
-    val useAlarmClock: Boolean = false,
+    val useAlarmClock: Boolean = true,
 
     @ColumnInfo(name = "repeat_mode")
     val repeatMode: RepeatMode = RepeatMode.FINITE,
@@ -132,10 +132,9 @@ data class CronTaskEntity(
                 uiMode
             }
         }
-        val enforcedAlarmClock = if (validUiMode == ReminderUiMode.FULLSCREEN_FLASH) true else useAlarmClock
         return copy(
             uiMode = validUiMode,
-            useAlarmClock = enforcedAlarmClock,
+            useAlarmClock = true,
             repeatCount = repeatCount.coerceIn(1, 10),
             repeatIntervalMs = repeatIntervalMs.coerceIn(300L, 10_000L),
             volumeRatio = volumeRatio.coerceIn(0.2f, 1.0f),

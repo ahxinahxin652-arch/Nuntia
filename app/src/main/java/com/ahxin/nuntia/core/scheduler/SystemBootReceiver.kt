@@ -9,7 +9,6 @@ import com.ahxin.nuntia.core.cron.CronTriggerCalculator
 import com.ahxin.nuntia.core.database.CronTaskDao
 import com.ahxin.nuntia.core.database.LogRepository
 import com.ahxin.nuntia.core.database.ReminderLogResult
-import com.ahxin.nuntia.core.database.ReminderUiMode
 import com.ahxin.nuntia.core.datastore.UserPreferencesRepository
 import com.ahxin.nuntia.core.diagnostics.TriggerEnvSnapshot
 import kotlinx.coroutines.CoroutineScope
@@ -63,8 +62,8 @@ class SystemBootReceiver : BroadcastReceiver(), KoinComponent {
                             result = ReminderLogResult.MISSED,
                             detailNote = "系统事件恢复 ($action) 时发现已错过原计划时间，未补发",
                             dispatchPath = TriggerEnvSnapshot.DISPATCH_SYSTEM_RECOVERY,
-                            taskUseAlarmClock = task.useAlarmClock,
-                            isFullscreenMode = task.uiMode == ReminderUiMode.FULLSCREEN_FLASH
+                            actualAlarmApi = AlarmScheduler.lastRegisteredAlarmApi ?: TriggerEnvSnapshot.API_NONE,
+                            deliveryApi = TriggerEnvSnapshot.DELIVERY_SYSTEM_RECOVERY
                         )
                     }
                     val recomputed = CronTriggerCalculator.computeNextTriggerMillis(

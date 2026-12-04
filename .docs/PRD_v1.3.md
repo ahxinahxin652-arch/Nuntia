@@ -1,7 +1,7 @@
 # Nuntia 产品需求与技术设计文档（PRD V1.3）
 
 > **版本说明（V1.3 修订）**：基于多轮真机深度排查，本版本从底层重构了**唤醒调度、轻量悬浮窗、全机型通知模块与 ROM 分层策略适配**：
-> 1. **默认采用 `setAlarmClock()` 高可靠准点唤醒 + 同进程热分发**：彻底解决离开 App 界面后被 Doze / 国产 ROM 后台冻结导致不触发的 P0 问题（设置页保留切换开关）；消除后台切换 `foregroundServiceType` 异常；
+> 1. **全量强制采用 `setAlarmClock()` 高可靠准点唤醒 + 同进程热分发**：基于 Android 16 + 国产 ROM（HyperOS 等）多轮对照实测，彻底移除易致严重漏报的 `setExactAndAllowWhileIdle()` 分支与全局/单任务冗余开关，所有定时任务统一强制走 `setAlarmClock()`（仅在用户撤回精确闹钟权限时自动降级 `setAndAllowWhileIdle()`），同时彻底消除单槽队头阻塞与后台切换 `foregroundServiceType` 异常；
 > 2. **极简低功耗纯原生 View 轻弹窗（模式 B）**：移除后台 `ComposeView` 与持续重绘的进度条动画，改用纯原生轻量 Android View + 一次性 200ms 淡入 / 180ms 淡出动画，极低功耗且全机型高兼容；
 > 3. **底层全机型兼容通知引擎**：版本化独立渠道、守护通知与提醒通知分组彻底隔离、「先清旧 ID + ROM 适配间隔 + 全新递增 ID」确保模式 A 及降级横幅**每次触发都能弹出顶部横幅且仅保留最新 1 条**；
 > 4. **ROM 适配策略模式（`core/rom`）**：标准原生 Android（Pixel / 三星等）走精简标准逻辑；小米 / 华为荣耀 / OPPO 一加 / vivo iQOO 自动匹配对应厂商适配策略（防 SystemUI 同毫秒吞弹窗、厂商自启动安全跳转、后台弹出界面提示等）。
@@ -47,7 +47,7 @@
 
 ### 3.1 5 位 Cron 调度与高可靠唤醒引擎
 - **5 位标准 Unix Cron（`分 时 日 月 周`）**：最小周期 1 分钟，平滑兼容读取历史 6 位表达式（自动剥离秒位）；保留「5 秒后测试触发」。
-- **默认 `setAlarmClock()` 准点唤醒**：单一最近闹钟调度器 `AlarmScheduler` 默认采用 `AlarmManager.setAlarmClock()`（0 轮询耗电、硬件 RTC 唤醒、穿透 Doze 与国产 ROM 后台冻结）；设置页提供「闹钟级强准点唤醒」开关（默认开启，关闭可切回 `setExactAndAllowWhileIdle()` 以隐藏状态栏闹钟图标）。
+- **全量强制 `setAlarmClock()` 准点唤醒**：单一最近闹钟调度器 `AlarmScheduler` 统一强制采用 `AlarmManager.setAlarmClock()`（0 轮询耗电、硬件 RTC 唤醒、穿透 Doze 与国产 ROM 后台冻结，仅在用户撤回 `SCHEDULE_EXACT_ALARM` 权限时自动降级 `setAndAllowWhileIdle()`）；移除全局与单任务闹钟级冗余开关，消除队头阻塞与误关闭导致的漏报风险。
 - **同进程热分发与防重发**：
   - 常驻守护服务 `ReminderForegroundService` 存活时，`AlarmReceiver` 直接进程内热调用分发，避免重复经过 AMS 后台启停拦截；
   - 后台运行期间保持稳定单一 `foregroundServiceType`，绝不在后台动态变更 FGS 类型；
@@ -82,18 +82,18 @@
 - **设置中心（小米笔记风极简一行一项，去除列表补充说明文案）**：
   - 外观与记录：`主题外观`、`界面动画`、`触发日志与延迟诊断`；
   - 提醒与免打扰：`全局睡眠免打扰（自定义起止时段）`、`强提醒关闭手势`、`减弱闪烁动效`、`通话与会议避让`、`实体音量键行为`、`亮屏解锁时强弹全屏`；
-  - 权限与本地数据：`后台常驻守护`（默认开启）、**`闹钟级强准点唤醒`（默认开启，可切换省电模式）**、`权限体检与保活指引`、`自定义音频管理`、`备份与恢复（JSON）`、`关于 Nuntia`。
+  - 权限与本地数据：`后台常驻守护`（默认开启）、`权限体检与保活指引`、`自定义音频管理`、`备份与恢复（JSON）`、`关于 Nuntia`。
 - **权限体检与保活指引页**：
   - 核心权限列表统一收敛为 **6 项极简单行**：`通知权限`、`精确闹钟权限`、`悬浮窗权限`、`全屏通知权限`、`后台无限制运行`、`后台弹出界面`（国产 ROM 私有开关如实标注「去核查」并支持快捷跳转系统权限管理，原生系统跟随悬浮窗状态）；
   - 完整保留「机型专属保活指引」卡片（小米 / 华为 / OPPO / vivo / 原生切换与全部步骤文案、厂商自启动/应用信息跳转入口）。
 - **触发日志与延迟诊断页**：
   - 近 7 日日志采用 SQL 真分页懒加载（每批 50 条，滑动接近底部自动加载下一批，支持按结果维度分页筛选）；
-  - 点击任意单条日志弹出「日志详情」调试面板，结构化展示任务与编号、毫秒级计划/实际时间与延迟、完整备注以及触发瞬间实测的系统权限、应用开关与运行现场，并支持一键复制单条调试信息。
+  - 点击任意单条日志弹出「日志详情」调试面板，结构化展示任务与编号、毫秒级计划/实际时间与延迟、完整备注以及触发瞬间实测的系统权限、应用开关、**实际调用的系统唤醒 API（`AlarmManager.setAlarmClock` / `setExactAndAllowWhileIdle` / `setAndAllowWhileIdle`）、批次闹钟原定时间/期望 API 差异与提醒呈递 API（`WindowManager.addView` / `NotificationManager.notify` / `FullScreenIntent` 等）**及运行现场，并支持一键复制单条调试信息。
 
 ---
 
 ## 五、本地数据、诊断日志与合规权限
 
-- Room 数据库平滑升级至 `version = 2`（`MIGRATION_1_2`）：`reminder_logs` 新增 `env_snapshot` 列，记录每次触发时刻由 Android 标准公开 API 实测的权限真值、应用内策略开关与客观现场（热分发/冷启动、屏幕态、省电/Doze、待机分组及 Android 11+ 上次进程退出原因），绝不对厂商私有开关做猜测造假；DataStore 包含 `prefer_alarm_clock_scheduling: Boolean`（默认 `true`）。
-- 诊断报告支持导出 UTF-8 `.txt` 文件（`FileProvider` 附件分享 + SAF 保存至本地），完整输出近 7 日每条记录的计划/实际时间、延迟与现场快照。
+- Room 数据库平滑升级至 `version = 2`（`MIGRATION_1_2`）：`reminder_logs` 新增 `env_snapshot` 列，记录每次触发时刻由 Android 标准公开 API 实测的权限真值、应用内策略开关、**通过 `PendingIntent` 跨进程透传的实际调用系统唤醒与呈递 API** 与客观现场（热分发/冷启动、屏幕态、省电/Doze、待机分组及 Android 11+ 上次进程退出原因），绝不对厂商私有开关做猜测造假；全量调度统一使用 `AlarmManager.setAlarmClock()`，不再暴露易致漏报的省电精确切换项。
+- 诊断报告支持导出 UTF-8 `.txt` 文件（`FileProvider` 附件分享 + SAF 保存至本地），完整输出近 7 日统计总览（含各 `AlarmManager` API 调用次数分布）及每条记录的计划/实际时间、延迟、实测唤醒/呈递 API 与现场快照。
 - 权限清单延续上架合规红线（`POST_NOTIFICATIONS`、`SCHEDULE_EXACT_ALARM`、`FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_SPECIAL_USE`、`SYSTEM_ALERT_WINDOW`、`USE_FULL_SCREEN_INTENT`、`WAKE_LOCK`、`VIBRATE`、`RECEIVE_BOOT_COMPLETED`；严禁 `USE_EXACT_ALARM` 与 `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`）。

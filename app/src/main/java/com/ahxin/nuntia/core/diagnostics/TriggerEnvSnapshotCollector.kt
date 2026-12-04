@@ -12,6 +12,7 @@ import com.ahxin.nuntia.BuildConfig
 import com.ahxin.nuntia.core.audio.NotificationHelper
 import com.ahxin.nuntia.core.datastore.UserPreferencesRepository
 import com.ahxin.nuntia.core.rom.RomCompatStrategy
+import com.ahxin.nuntia.core.scheduler.AlarmScheduler
 import com.ahxin.nuntia.feature.settings.PermissionChecker
 import java.time.Instant
 import java.time.ZoneId
@@ -57,8 +58,9 @@ class TriggerEnvSnapshotCollector(
 
     suspend fun collect(
         dispatchPath: String,
-        taskUseAlarmClock: Boolean? = null,
-        isFullscreenMode: Boolean = false
+        actualAlarmApi: String? = null,
+        wakingAlarmAt: Long? = null,
+        deliveryApi: String? = null
     ): TriggerEnvSnapshot {
         val perm = PermissionChecker.check(context)
         val prefs = prefsRepo.getSnapshot()
@@ -85,20 +87,14 @@ class TriggerEnvSnapshotCollector(
 
         val standbyBucket = readStandbyBucket()
 
-        val effectiveScheduleMode = when {
-            !perm.exactAlarmGranted -> TriggerEnvSnapshot.SCHEDULE_INEXACT_FALLBACK
-            taskUseAlarmClock == null -> if (prefs.preferAlarmClockScheduling) {
-                TriggerEnvSnapshot.SCHEDULE_ALARM_CLOCK
-            } else {
-                TriggerEnvSnapshot.SCHEDULE_EXACT_IDLE
-            }
-            romStrategy.resolveUseAlarmClock(
-                taskUseAlarmClock = taskUseAlarmClock,
-                globalPreferAlarmClock = prefs.preferAlarmClockScheduling,
-                isFullscreenMode = isFullscreenMode
-            ) -> TriggerEnvSnapshot.SCHEDULE_ALARM_CLOCK
-            else -> TriggerEnvSnapshot.SCHEDULE_EXACT_IDLE
+        val taskExpectedMode = if (perm.exactAlarmGranted) {
+            TriggerEnvSnapshot.SCHEDULE_ALARM_CLOCK
+        } else {
+            TriggerEnvSnapshot.SCHEDULE_INEXACT_FALLBACK
         }
+        val taskExpectedApi = TriggerEnvSnapshot.legacyApiFromScheduleMode(taskExpectedMode)
+        val resolvedActualApi = actualAlarmApi ?: AlarmScheduler.lastRegisteredAlarmApi
+        val effectiveScheduleMode = TriggerEnvSnapshot.scheduleModeFromApi(resolvedActualApi) ?: taskExpectedMode
 
         return TriggerEnvSnapshot(
             notifGranted = notificationsEnabled,
@@ -110,19 +106,26 @@ class TriggerEnvSnapshotCollector(
             overlay = perm.overlayGranted,
             fullScreenIntent = perm.fullScreenIntentGranted,
             keepAliveEnabled = prefs.keepAliveServiceEnabled,
-            preferAlarmClock = prefs.preferAlarmClockScheduling,
+            preferAlarmClock = true,
             dndEnabled = prefs.dndEnabled,
             effectiveScheduleMode = effectiveScheduleMode,
             dispatchPath = dispatchPath,
             screenState = screenState,
             powerSaveMode = pm?.isPowerSaveMode ?: false,
             deviceIdleDoze = pm?.isDeviceIdleMode ?: false,
-            lastProcessExitReason = readLastProcessExitReason(am)
+            lastProcessExitReason = readLastProcessExitReason(am),
+            actualAlarmApi = resolvedActualApi,
+            taskExpectedApi = if (dispatchPath != "EXPORT_CHECK") taskExpectedApi else null,
+            wakingAlarmAt = wakingAlarmAt,
+            deliveryApi = deliveryApi
         )
     }
 
     suspend fun collectDeviceHeader(): DiagnosticsDeviceHeader {
-        val snapshot = collect(dispatchPath = "EXPORT_CHECK")
+        val snapshot = collect(
+            dispatchPath = "EXPORT_CHECK",
+            actualAlarmApi = AlarmScheduler.lastRegisteredAlarmApi ?: TriggerEnvSnapshot.API_NONE
+        )
         return DiagnosticsDeviceHeader(
             appVersionName = BuildConfig.VERSION_NAME,
             appVersionCode = BuildConfig.VERSION_CODE,

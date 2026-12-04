@@ -378,18 +378,7 @@ fun TaskEditorScreen(
                     title = "穿透全局睡眠免打扰",
                     subtitle = "适用于早起服药等重要提醒，不受免打扰时段跳过",
                     checked = state.bypassDnd,
-                    onCheckedChange = viewModel::setBypassDnd
-                )
-                SettingsSwitchItem(
-                    title = "闹钟级强抗休眠调度",
-                    subtitle = if (state.repeatMode == RepeatMode.INFINITE) {
-                        "无限强提醒默认启用 setAlarmClock() 保障锁屏唤醒"
-                    } else {
-                        "开启后会使用系统闹钟 API，状态栏将显示闹钟图标"
-                    },
-                    checked = state.useAlarmClock,
-                    enabled = state.repeatMode != RepeatMode.INFINITE,
-                    onCheckedChange = viewModel::setUseAlarmClock,
+                    onCheckedChange = viewModel::setBypassDnd,
                     showDivider = state.uiMode == ReminderUiMode.NONE
                 )
                 if (state.uiMode == ReminderUiMode.NONE) {

@@ -321,8 +321,10 @@ fun LogsScreen(
                             }
                             if (snapshot != null) {
                                 Spacer(modifier = Modifier.height(3.dp))
+                                val apiTag = TriggerEnvSnapshot.shortAlarmApiName(snapshot.actualAlarmApi)
+                                    ?: TriggerEnvSnapshot.formatScheduleMode(snapshot.effectiveScheduleMode)
                                 Text(
-                                    text = "${TriggerEnvSnapshot.formatDispatchPath(snapshot.dispatchPath)} · ${TriggerEnvSnapshot.formatScheduleMode(snapshot.effectiveScheduleMode)} · ${TriggerEnvSnapshot.formatScreenState(snapshot.screenState)}",
+                                    text = "${TriggerEnvSnapshot.formatDispatchPath(snapshot.dispatchPath)} · $apiTag · ${TriggerEnvSnapshot.formatScreenState(snapshot.screenState)}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.primary
                                 )
@@ -474,10 +476,42 @@ fun LogsScreen(
                     }
 
                     DetailSectionCard(title = "发生时策略与设备现场") {
-                        DetailKeyValueRow("唤醒路径", TriggerEnvSnapshot.formatDispatchPath(snapshot.dispatchPath))
+                        DetailKeyValueRow("唤醒路径", TriggerEnvSnapshot.formatDispatchApi(snapshot.dispatchPath))
+                        DetailKeyValueRow(
+                            label = "实际唤醒 API",
+                            value = snapshot.actualAlarmApi ?: "旧版记录未采集",
+                            monospace = true
+                        )
+                        if (snapshot.wakingAlarmAt != null && kotlin.math.abs(snapshot.wakingAlarmAt - log.scheduledAt) > 1_000L) {
+                            val batchAlarmStr = Instant.ofEpochMilli(snapshot.wakingAlarmAt)
+                                .atZone(zone).format(detailTimeFmt)
+                            DetailKeyValueRow(
+                                label = "批次闹钟原定",
+                                value = batchAlarmStr,
+                                valueColor = StatusWarning,
+                                monospace = true
+                            )
+                        }
+                        if (!snapshot.taskExpectedApi.isNullOrBlank() &&
+                            !snapshot.actualAlarmApi.isNullOrBlank() &&
+                            snapshot.actualAlarmApi != TriggerEnvSnapshot.API_NONE &&
+                            snapshot.taskExpectedApi != snapshot.actualAlarmApi
+                        ) {
+                            DetailKeyValueRow(
+                                label = "任务期望 API",
+                                value = "${snapshot.taskExpectedApi}（与实际不一致）",
+                                valueColor = StatusWarning,
+                                monospace = true
+                            )
+                        }
+                        if (!snapshot.deliveryApi.isNullOrBlank()) {
+                            DetailKeyValueRow("提醒呈递 API", snapshot.deliveryApi, monospace = true)
+                        }
                         DetailKeyValueRow("实际排程模式", TriggerEnvSnapshot.formatScheduleMode(snapshot.effectiveScheduleMode))
                         DetailBoolRow("后台常驻守护", snapshot.keepAliveEnabled, trueText = "开启", falseText = "关闭")
-                        DetailBoolRow("闹钟级强准点", snapshot.preferAlarmClock, trueText = "开启", falseText = "关闭")
+                        if (!snapshot.preferAlarmClock) {
+                            DetailBoolRow("历史强准点开关", false, trueText = "开启", falseText = "关闭（旧版）")
+                        }
                         DetailKeyValueRow("睡眠免打扰", if (snapshot.dndEnabled) "开启" else "关闭")
                         DetailKeyValueRow("触发时屏幕态", TriggerEnvSnapshot.formatScreenState(snapshot.screenState))
                         DetailKeyValueRow("系统省电模式", if (snapshot.powerSaveMode) "开启" else "关闭")
@@ -503,7 +537,7 @@ fun LogsScreen(
 
                 OutlinedButton(
                     onClick = {
-                        val singleText = buildSingleLogCopyText(log, schedFull, trigFull, snapshot)
+                        val singleText = buildSingleLogCopyText(log, schedFull, trigFull, snapshot, zone)
                         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                         cm?.setPrimaryClip(ClipData.newPlainText("nuntia_log_${log.id}", singleText))
                         selectedLog = null
@@ -684,7 +718,8 @@ private fun buildSingleLogCopyText(
     log: ReminderLogEntity,
     schedFull: String,
     trigFull: String,
-    snapshot: TriggerEnvSnapshot?
+    snapshot: TriggerEnvSnapshot?,
+    zone: ZoneId
 ): String = buildString {
     appendLine("日志 #${log.id} | [${log.result.name}] ${log.taskTitleSnapshot} (taskId=${log.taskId ?: "N/A"})")
     appendLine("计划：$schedFull -> 实际：$trigFull (${formatDetailedDelay(log.delayMs)})")
@@ -692,7 +727,7 @@ private fun buildSingleLogCopyText(
         appendLine("备注：${log.detailNote}")
     }
     if (snapshot != null) {
-        appendLine("现场：${snapshot.toCompactSummary()}")
+        appendLine("现场：${snapshot.toCompactSummary(taskScheduledAt = log.scheduledAt, zoneId = zone)}")
     } else {
         appendLine("现场：历史版本记录（无触发时权限快照）")
     }

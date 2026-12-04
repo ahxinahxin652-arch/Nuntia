@@ -11,15 +11,13 @@ import com.ahxin.nuntia.core.cron.CronTriggerCalculator
 import com.ahxin.nuntia.core.database.CronTaskDao
 import com.ahxin.nuntia.core.database.LogRepository
 import com.ahxin.nuntia.core.database.ReminderLogResult
-import com.ahxin.nuntia.core.database.ReminderUiMode
 import com.ahxin.nuntia.core.datastore.UserPreferencesRepository
 import com.ahxin.nuntia.core.diagnostics.TriggerEnvSnapshot
-import com.ahxin.nuntia.core.rom.RomCompatStrategy
 
 /**
  * 全局单一最近闹钟调度器（Single-Next-Alarm Dispatcher）。
  *
- * @description 结合当前设备 ROM 适配策略与全局配置，默认采用最高优先级 setAlarmClock() 硬件 RTC 唤醒穿透 Doze 与国产 ROM 后台冻结；始终只维护全局最早 1 个触发点，重算时自动巡检过期超 5 分钟任务并写入 MISSED 日志不超发，重算完毕后优先通过进程内热刷新同步常驻守护通知摘要。
+ * @description 全局统一强制采用最高优先级 AlarmManager.setAlarmClock() 硬件 RTC 唤醒穿透 Doze 与国产 ROM 后台冻结（仅在用户撤回精确闹钟权限时自动降级 setAndAllowWhileIdle()）；始终只维护全局最早 1 个触发点，彻底消除队头阻塞，重算时自动巡检过期超 5 分钟任务并写入 MISSED 日志不超发，重算完毕后优先通过进程内热刷新同步常驻守护通知摘要。
  * @author Ahxin
  * @date 2026-11-24
  */
@@ -27,7 +25,6 @@ class AlarmScheduler(
     private val context: Context,
     private val taskDao: CronTaskDao,
     private val prefsRepo: UserPreferencesRepository,
-    private val romStrategy: RomCompatStrategy,
     private val clock: NuntiaClock,
     private val logRepository: LogRepository
 ) : AlarmRescheduler {
@@ -36,6 +33,13 @@ class AlarmScheduler(
         const val REQUEST_CODE_NEXT_ALARM = 9001
         const val REQUEST_CODE_TEST_ALARM = 9002
         const val BATCH_WINDOW_MS = 1_000L
+
+        /**
+         * 最近一次成功向 AlarmManager 注册主闹钟时实际调用的系统 API 名称（用于导出体检头与巡检日志对照）。
+         */
+        @Volatile
+        var lastRegisteredAlarmApi: String? = null
+            internal set
     }
 
     private val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
@@ -67,7 +71,7 @@ class AlarmScheduler(
             return
         }
 
-        val candidates = mutableListOf<Pair<Long, Boolean>>()
+        val candidates = mutableListOf<Long>()
         for (task in enabledTasks) {
             var nextNormal = task.nextTriggerAt
             if (nextNormal == null || nextNormal <= now) {
@@ -81,8 +85,8 @@ class AlarmScheduler(
                         result = ReminderLogResult.MISSED,
                         detailNote = "排程重算巡检发现已过期超过 5 分钟（+${delaySec}s），按不超发策略跳过补发",
                         dispatchPath = TriggerEnvSnapshot.DISPATCH_RESCHEDULE_AUDIT,
-                        taskUseAlarmClock = task.useAlarmClock,
-                        isFullscreenMode = task.uiMode == ReminderUiMode.FULLSCREEN_FLASH
+                        actualAlarmApi = lastRegisteredAlarmApi ?: TriggerEnvSnapshot.API_NONE,
+                        deliveryApi = TriggerEnvSnapshot.DELIVERY_RESCHEDULE_AUDIT
                     )
                 }
                 nextNormal = CronTriggerCalculator.computeNextTriggerMillis(
@@ -108,8 +112,8 @@ class AlarmScheduler(
                         result = ReminderLogResult.MISSED,
                         detailNote = "排程重算巡检发现稍后提醒已过期超过 5 分钟（+${delaySec}s），按不超发策略跳过补发",
                         dispatchPath = TriggerEnvSnapshot.DISPATCH_RESCHEDULE_AUDIT,
-                        taskUseAlarmClock = task.useAlarmClock,
-                        isFullscreenMode = task.uiMode == ReminderUiMode.FULLSCREEN_FLASH
+                        actualAlarmApi = lastRegisteredAlarmApi ?: TriggerEnvSnapshot.API_NONE,
+                        deliveryApi = TriggerEnvSnapshot.DELIVERY_RESCHEDULE_AUDIT
                     )
                     taskDao.updateSnoozeState(task.id, null, 0, now)
                 }
@@ -118,12 +122,7 @@ class AlarmScheduler(
                 rawSnooze
             }
             val effective = listOfNotNull(nextNormal, snoozeAt).minOrNull() ?: continue
-            val needsAlarmClock = romStrategy.resolveUseAlarmClock(
-                taskUseAlarmClock = task.useAlarmClock,
-                globalPreferAlarmClock = prefs.preferAlarmClockScheduling,
-                isFullscreenMode = task.uiMode == ReminderUiMode.FULLSCREEN_FLASH
-            )
-            candidates.add(effective to needsAlarmClock)
+            candidates.add(effective)
         }
 
         if (candidates.isEmpty()) {
@@ -134,15 +133,11 @@ class AlarmScheduler(
             return
         }
 
-        val minTriggerAt = candidates.minOf { it.first }
-        val batchNeedsAlarmClock = candidates.any { (ts, needsClock) ->
-            ts <= minTriggerAt + BATCH_WINDOW_MS && needsClock
-        }
+        val minTriggerAt = candidates.min()
 
         scheduleAt(
             triggerAtMillis = minTriggerAt,
             requestCode = REQUEST_CODE_NEXT_ALARM,
-            useAlarmClock = batchNeedsAlarmClock,
             testTaskId = null
         )
 
@@ -162,7 +157,6 @@ class AlarmScheduler(
         return scheduleAt(
             triggerAtMillis = triggerAt,
             requestCode = REQUEST_CODE_TEST_ALARM,
-            useAlarmClock = true,
             testTaskId = taskId
         )
     }
@@ -170,12 +164,19 @@ class AlarmScheduler(
     private fun scheduleAt(
         triggerAtMillis: Long,
         requestCode: Int,
-        useAlarmClock: Boolean,
         testTaskId: Long?
     ): Boolean {
+        val exactGranted = canScheduleExactAlarms()
+        val invokedApi = if (exactGranted) {
+            TriggerEnvSnapshot.API_SET_ALARM_CLOCK
+        } else {
+            TriggerEnvSnapshot.API_SET_AND_ALLOW_WHILE_IDLE
+        }
+
         val intent = Intent(context, AlarmReceiver::class.java).apply {
             action = AlarmReceiver.ACTION_ALARM_TRIGGERED
             putExtra(AlarmReceiver.EXTRA_SCHEDULED_AT, triggerAtMillis)
+            putExtra(AlarmReceiver.EXTRA_ALARM_API, invokedApi)
             if (testTaskId != null) {
                 putExtra(AlarmReceiver.EXTRA_TEST_TASK_ID, testTaskId)
             }
@@ -187,35 +188,38 @@ class AlarmScheduler(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        if (!canScheduleExactAlarms()) {
-            runCatching { alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi) }
+        if (!exactGranted) {
+            val ok = runCatching {
+                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi)
+            }.isSuccess
+            if (ok && requestCode == REQUEST_CODE_NEXT_ALARM) {
+                lastRegisteredAlarmApi = invokedApi
+            }
             return false
         }
 
         return runCatching {
-            if (useAlarmClock) {
-                val showIntent = PendingIntent.getActivity(
-                    context,
-                    requestCode + 100,
-                    Intent(context, MainActivity::class.java),
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
-                alarmManager.setAlarmClock(
-                    AlarmManager.AlarmClockInfo(triggerAtMillis, showIntent),
-                    pi
-                )
-            } else {
-                alarmManager.setExactAndAllowWhileIdle(
-                    AlarmManager.RTC_WAKEUP,
-                    triggerAtMillis,
-                    pi
-                )
+            val showIntent = PendingIntent.getActivity(
+                context,
+                requestCode + 100,
+                Intent(context, MainActivity::class.java),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            alarmManager.setAlarmClock(
+                AlarmManager.AlarmClockInfo(triggerAtMillis, showIntent),
+                pi
+            )
+            if (requestCode == REQUEST_CODE_NEXT_ALARM) {
+                lastRegisteredAlarmApi = invokedApi
             }
             true
         }.getOrDefault(false)
     }
 
     private fun cancelPendingAlarm(requestCode: Int) {
+        if (requestCode == REQUEST_CODE_NEXT_ALARM) {
+            lastRegisteredAlarmApi = null
+        }
         val intent = Intent(context, AlarmReceiver::class.java).apply {
             action = AlarmReceiver.ACTION_ALARM_TRIGGERED
         }

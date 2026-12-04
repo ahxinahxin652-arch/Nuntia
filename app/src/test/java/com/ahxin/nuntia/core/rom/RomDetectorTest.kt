@@ -37,12 +37,4 @@ class RomDetectorTest {
         assertEquals(80L, vivo.cancelBeforeRepostDelayMs)
         assertTrue(vivo.needsBackgroundPopupPermissionHint)
     }
-
-    @Test
-    fun `resolves setAlarmClock preference cleanly across global, task, and fullscreen modes`() {
-        val strategy = RomStrategyProvider.forRom(RomType.AOSP_STANDARD)
-        assertTrue(strategy.resolveUseAlarmClock(taskUseAlarmClock = false, globalPreferAlarmClock = true, isFullscreenMode = false))
-        assertFalse(strategy.resolveUseAlarmClock(taskUseAlarmClock = false, globalPreferAlarmClock = false, isFullscreenMode = false))
-        assertTrue(strategy.resolveUseAlarmClock(taskUseAlarmClock = false, globalPreferAlarmClock = false, isFullscreenMode = true))
-    }
 }

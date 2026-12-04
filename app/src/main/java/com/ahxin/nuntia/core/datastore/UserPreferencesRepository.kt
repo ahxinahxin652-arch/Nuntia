@@ -35,7 +35,6 @@ class UserPreferencesRepository(private val context: Context) {
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         val ANIMATION_LEVEL = stringPreferencesKey("animation_level")
         val KEEP_ALIVE_SERVICE_ENABLED = booleanPreferencesKey("keep_alive_service_enabled")
-        val PREFER_ALARM_CLOCK_SCHEDULING = booleanPreferencesKey("prefer_alarm_clock_scheduling")
         val GLOBAL_PAUSE_UNTIL = longPreferencesKey("global_pause_until")
         val DND_ENABLED = booleanPreferencesKey("dnd_enabled")
         val DND_START_MINUTE = intPreferencesKey("dnd_start_minute")
@@ -58,7 +57,6 @@ class UserPreferencesRepository(private val context: Context) {
                 runCatching { AnimationLevel.valueOf(it) }.getOrNull()
             } ?: AnimationLevel.STANDARD,
             keepAliveServiceEnabled = prefs[Keys.KEEP_ALIVE_SERVICE_ENABLED] ?: true,
-            preferAlarmClockScheduling = prefs[Keys.PREFER_ALARM_CLOCK_SCHEDULING] ?: true,
             globalPauseUntil = prefs[Keys.GLOBAL_PAUSE_UNTIL],
             dndEnabled = prefs[Keys.DND_ENABLED] ?: true,
             dndStartMinute = prefs[Keys.DND_START_MINUTE] ?: (23 * 60 + 30),
@@ -97,10 +95,6 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun setKeepAliveServiceEnabled(enabled: Boolean) {
         context.nuntiaDataStore.edit { it[Keys.KEEP_ALIVE_SERVICE_ENABLED] = enabled }
-    }
-
-    suspend fun setPreferAlarmClockScheduling(prefer: Boolean) {
-        context.nuntiaDataStore.edit { it[Keys.PREFER_ALARM_CLOCK_SCHEDULING] = prefer }
     }
 
     suspend fun setGlobalPauseUntil(untilMillis: Long?) {
@@ -147,7 +141,6 @@ class UserPreferencesRepository(private val context: Context) {
             out[Keys.DYNAMIC_COLOR] = prefs.dynamicColor
             out[Keys.ANIMATION_LEVEL] = prefs.animationLevel.name
             out[Keys.KEEP_ALIVE_SERVICE_ENABLED] = prefs.keepAliveServiceEnabled
-            out[Keys.PREFER_ALARM_CLOCK_SCHEDULING] = prefs.preferAlarmClockScheduling
             out[Keys.DND_ENABLED] = prefs.dndEnabled
             out[Keys.DND_START_MINUTE] = prefs.dndStartMinute
             out[Keys.DND_END_MINUTE] = prefs.dndEndMinute

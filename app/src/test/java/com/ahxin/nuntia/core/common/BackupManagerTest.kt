@@ -42,8 +42,7 @@ class BackupManagerTest {
                 bypassDnd = true,
                 repeatMode = RepeatMode.INFINITE,
                 audioChannel = AudioChannel.ALARM,
-                uiMode = ReminderUiMode.FULLSCREEN_FLASH,
-                useAlarmClock = true
+                uiMode = ReminderUiMode.FULLSCREEN_FLASH
             )
         )
         val prefs = UserPreferences(
@@ -52,7 +51,6 @@ class BackupManagerTest {
             dynamicColor = true,
             animationLevel = AnimationLevel.FAST,
             keepAliveServiceEnabled = false,
-            preferAlarmClockScheduling = false,
             dndEnabled = true,
             dndStartMinute = 22 * 60 + 45,
             dndEndMinute = 7 * 60 + 15,
@@ -78,9 +76,39 @@ class BackupManagerTest {
         assertTrue(restoredPrefs.dynamicColor)
         assertEquals(AnimationLevel.FAST, restoredPrefs.animationLevel)
         assertFalse(restoredPrefs.keepAliveServiceEnabled)
-        assertFalse(restoredPrefs.preferAlarmClockScheduling)
         assertEquals(22 * 60 + 45, restoredPrefs.dndStartMinute)
         assertEquals(7 * 60 + 15, restoredPrefs.dndEndMinute)
         assertEquals(DismissGestureType.LONG_PRESS, restoredPrefs.dismissGestureType)
+    }
+
+    @Test
+    fun `imports legacy backup json containing deprecated alarm clock toggle fields safely`() {
+        val legacyJson = """
+            {
+              "schemaVersion": 1,
+              "exportedAtMillis": 123456789,
+              "tasks": [
+                {
+                  "uuid": "uuid-legacy-1",
+                  "title": "旧版喝水",
+                  "cronExpr": "0 9-21 * * *",
+                  "useAlarmClock": false
+                }
+              ],
+              "preferences": {
+                "themeMode": "DARK",
+                "keepAliveServiceEnabled": true,
+                "preferAlarmClockScheduling": false
+              }
+            }
+        """.trimIndent()
+
+        val decoded = backupManager.decodeFromJson(legacyJson).getOrThrow()
+        assertEquals(1, decoded.tasks.size)
+        val restoredTask = decoded.tasks.first().toEntity(nowMillis = 999L)
+        assertTrue(restoredTask.useAlarmClock)
+        val restoredPrefs = decoded.preferences!!.toUserPreferences()
+        assertEquals(ThemeMode.DARK, restoredPrefs.themeMode)
+        assertTrue(restoredPrefs.keepAliveServiceEnabled)
     }
 }

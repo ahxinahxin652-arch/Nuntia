@@ -251,18 +251,6 @@ fun SettingsScreen(
                         }
                     }
                 )
-                SettingsSwitchItem(
-                    title = "闹钟级强准点唤醒",
-                    checked = prefs.preferAlarmClockScheduling,
-                    onCheckedChange = { prefer ->
-                        viewModel.setPreferAlarmClockScheduling(prefer)
-                        scope.launch {
-                            snackbarHostState.showSnackbar(
-                                if (prefer) "已启用系统闹钟级强准点调度" else "已切为省电精确调度（国产系统退后台可能延迟）"
-                            )
-                        }
-                    }
-                )
                 SettingsRowItem(
                     icon = Icons.Rounded.Shield,
                     title = "权限体检与保活指引",

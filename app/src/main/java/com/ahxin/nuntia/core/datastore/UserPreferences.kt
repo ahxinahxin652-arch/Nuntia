@@ -20,7 +20,6 @@ data class UserPreferences(
     val dynamicColor: Boolean = false,
     val animationLevel: AnimationLevel = AnimationLevel.STANDARD,
     val keepAliveServiceEnabled: Boolean = true,
-    val preferAlarmClockScheduling: Boolean = true,
     val globalPauseUntil: Long? = null,
     val dndEnabled: Boolean = true,
     val dndStartMinute: Int = 23 * 60 + 30,

@@ -18,8 +18,8 @@ android {
         applicationId = "com.ahxin.nuntia"
         minSdk = 26
         targetSdk = 37
-        versionCode = 5
-        versionName = "1.3.1"
+        versionCode = 8
+        versionName = "1.3.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -56,7 +56,8 @@ android {
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
             optimization {
                 enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
+                // 排除 kotlin.** 以规避 AGP 9.5.2 + R8 跨包重打包 Kotlin 多文件门面继承链引发的 IllegalAccessError
+                packageScope = setOf("androidx.**", "kotlinx.**")
             }
         }
     }
