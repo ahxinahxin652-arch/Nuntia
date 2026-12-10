@@ -154,4 +154,26 @@ class DiagnosticsReportFormatterTest {
         assertTrue(report.contains("历史版本记录（无触发时权限快照）"))
         assertTrue(report.contains("热分发 113 次 | 冷启动/受限 1 次"))
     }
+
+    @Test
+    fun `formats watchdog recovery dispatch and multi-slot rescue index cleanly`() {
+        val watchdogSnap = sampleSnapshot(
+            dispatchPath = TriggerEnvSnapshot.DISPATCH_WATCHDOG_RECOVERY,
+            actualAlarmApi = TriggerEnvSnapshot.API_NONE,
+            deliveryApi = TriggerEnvSnapshot.DELIVERY_WATCHDOG_AUDIT
+        )
+        val watchdogSummary = watchdogSnap.toCompactSummary()
+        assertTrue(watchdogSummary.contains("路径=看门狗巡检(JobScheduler)"))
+        assertTrue(watchdogSummary.contains("呈递API=JobScheduler(Watchdog)"))
+
+        val backupSlotSnap = sampleSnapshot(
+            dispatchPath = TriggerEnvSnapshot.DISPATCH_COLD,
+            actualAlarmApi = TriggerEnvSnapshot.API_SET_ALARM_CLOCK,
+            deliveryApi = TriggerEnvSnapshot.DELIVERY_NOTIFICATION_BANNER
+        ).copy(alarmSlotIndex = 2)
+        val restored = TriggerEnvSnapshot.fromJson(backupSlotSnap.toJson())
+        assertEquals(2, restored?.alarmSlotIndex)
+        assertTrue(backupSlotSnap.toCompactSummary().contains("槽位=#2(兜底)"))
+        assertTrue(backupSlotSnap.toDisplayRows().any { it.second.contains("槽位 #2") })
+    }
 }

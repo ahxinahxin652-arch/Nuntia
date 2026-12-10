@@ -42,6 +42,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.android.ext.android.inject
 import java.time.Instant
@@ -74,6 +76,7 @@ class ReminderForegroundService : Service() {
         const val EXTRA_TASK_ID = "extra_task_id"
         const val EXTRA_DISPATCH_PATH = "extra_dispatch_path"
         const val EXTRA_ALARM_API = "extra_alarm_api"
+        const val EXTRA_ALARM_SLOT_INDEX = "extra_alarm_slot_index"
 
         private const val DUE_TOLERANCE_MS = 1_500L
         private const val WAKE_LOCK_TIMEOUT_MS = 10L * 60L * 1000L
@@ -89,9 +92,14 @@ class ReminderForegroundService : Service() {
         /**
          * 若守护服务已在进程中运行，直接进程内热分发闹钟触发，规避 AMS 后台启动前台服务拦截。
          */
-        fun dispatchAlarmIfAlive(scheduledAt: Long, testTaskId: Long?, alarmApi: String? = null): Boolean {
+        fun dispatchAlarmIfAlive(
+            scheduledAt: Long,
+            testTaskId: Long?,
+            alarmApi: String? = null,
+            alarmSlotIndex: Int? = null
+        ): Boolean {
             val instance = activeInstance ?: return false
-            instance.onHotAlarmTrigger(scheduledAt, testTaskId, TriggerEnvSnapshot.DISPATCH_HOT, alarmApi)
+            instance.onHotAlarmTrigger(scheduledAt, testTaskId, TriggerEnvSnapshot.DISPATCH_HOT, alarmApi, alarmSlotIndex)
             return true
         }
 
@@ -135,6 +143,7 @@ class ReminderForegroundService : Service() {
     private val clock: NuntiaClock by inject()
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val triggerMutex = Mutex()
     private var wakeLock: PowerManager.WakeLock? = null
     private var currentExecutionJob: Job? = null
     private var activeTaskEntity: CronTaskEntity? = null
@@ -165,7 +174,7 @@ class ReminderForegroundService : Service() {
                     settleIfIdle()
                 }
             }
-            ACTION_SYNC_DAEMON -> onHotSyncDaemon()
+            ACTION_SYNC_DAEMON -> onColdSyncDaemon()
             ACTION_STOP_DAEMON -> {
                 serviceScope.launch(Dispatchers.IO) {
                     if (queueManager.isIdle()) {
@@ -181,7 +190,8 @@ class ReminderForegroundService : Service() {
                 val testTaskId = intent.getLongExtra(EXTRA_TEST_TASK_ID, -1L).takeIf { it > 0L }
                 val dispatchPath = intent.getStringExtra(EXTRA_DISPATCH_PATH) ?: TriggerEnvSnapshot.DISPATCH_COLD
                 val alarmApi = intent.getStringExtra(EXTRA_ALARM_API)
-                onHotAlarmTrigger(scheduledAt, testTaskId, dispatchPath, alarmApi)
+                val alarmSlotIndex = intent.getIntExtra(EXTRA_ALARM_SLOT_INDEX, -1).takeIf { it >= 0 }
+                onHotAlarmTrigger(scheduledAt, testTaskId, dispatchPath, alarmApi, alarmSlotIndex)
             }
             ACTION_DISMISS -> {
                 serviceScope.launch(Dispatchers.IO) {
@@ -209,6 +219,17 @@ class ReminderForegroundService : Service() {
         return START_STICKY
     }
 
+    private fun onColdSyncDaemon() {
+        serviceScope.launch(Dispatchers.IO) {
+            if (queueManager.isIdle()) {
+                runCatching {
+                    alarmScheduler.rescheduleIfStaleOrUnregistered(syncDaemonNotification = false)
+                }
+                settleIfIdle()
+            }
+        }
+    }
+
     private fun onHotSyncDaemon() {
         serviceScope.launch(Dispatchers.IO) {
             if (queueManager.isIdle()) {
@@ -217,11 +238,19 @@ class ReminderForegroundService : Service() {
         }
     }
 
-    private fun onHotAlarmTrigger(scheduledAt: Long, testTaskId: Long?, dispatchPath: String, alarmApi: String?) {
+    private fun onHotAlarmTrigger(
+        scheduledAt: Long,
+        testTaskId: Long?,
+        dispatchPath: String,
+        alarmApi: String?,
+        alarmSlotIndex: Int?
+    ) {
         acquireWakeLock()
         serviceScope.launch(Dispatchers.IO) {
             try {
-                handleDueTrigger(scheduledAt, testTaskId, dispatchPath, alarmApi)
+                triggerMutex.withLock {
+                    handleDueTrigger(scheduledAt, testTaskId, dispatchPath, alarmApi, alarmSlotIndex)
+                }
             } catch (_: Throwable) {
                 settleIfIdle()
             }
@@ -260,13 +289,14 @@ class ReminderForegroundService : Service() {
         fallbackScheduledAt: Long,
         testTaskId: Long?,
         dispatchPath: String,
-        alarmApi: String?
+        alarmApi: String?,
+        alarmSlotIndex: Int?
     ) {
         val now = clock.nowMillis()
         if (testTaskId != null) {
             val task = taskDao.getById(testTaskId)
             if (task != null) {
-                val snapshotJson = collectSnapshotJson(dispatchPath, alarmApi, fallbackScheduledAt)
+                val snapshotJson = collectSnapshotJson(dispatchPath, alarmApi, fallbackScheduledAt, alarmSlotIndex)
                 enqueueTask(
                     task = task,
                     scheduledAt = fallbackScheduledAt,
@@ -285,6 +315,8 @@ class ReminderForegroundService : Service() {
         val policy = prefs.toScheduleWindowPolicy(now)
         val zone = clock.currentZoneId()
         val enabledTasks = taskDao.getEnabledTasks()
+        val expiryThresholdMs = TriggerExpiryPolicy.thresholdForAlarmApi(alarmApi)
+        val thresholdMins = TriggerExpiryPolicy.thresholdMinutes(expiryThresholdMs)
 
         val dueEntries = mutableListOf<Triple<CronTaskEntity, Long, String?>>()
 
@@ -294,7 +326,7 @@ class ReminderForegroundService : Service() {
             if (!isSnoozeDue && !isNormalDue) continue
 
             val scheduled = if (isSnoozeDue) task.snoozedUntil!! else task.nextTriggerAt!!
-            val snapshotJson = collectSnapshotJson(dispatchPath, alarmApi, fallbackScheduledAt)
+            val snapshotJson = collectSnapshotJson(dispatchPath, alarmApi, fallbackScheduledAt, alarmSlotIndex)
 
             if (isSnoozeDue) {
                 taskDao.updateSnoozeState(task.id, null, task.snoozeCount, now)
@@ -312,8 +344,8 @@ class ReminderForegroundService : Service() {
                 taskDao.updateScheduleState(task.id, nextTrigger, false, now)
             }
 
-            // 超过 5 分钟过期阈值：按不超发策略跳过补发，仅写入 MISSED 诊断日志并续订下一周期
-            if (TriggerExpiryPolicy.isExpired(scheduled, now)) {
+            // 超过动态过期阈值（精确态 5m / 非精确降级态 15m）：按不超发策略跳过补发，写入 MISSED 日志并续订下一周期
+            if (TriggerExpiryPolicy.isExpired(scheduled, now, expiryThresholdMs)) {
                 val delaySec = ((now - scheduled) / 1000L).coerceAtLeast(0L)
                 logRepository.recordLog(
                     taskId = task.id,
@@ -321,8 +353,11 @@ class ReminderForegroundService : Service() {
                     scheduledAt = scheduled,
                     triggeredAt = now,
                     result = ReminderLogResult.MISSED,
-                    detailNote = "延迟超过 5 分钟（+${delaySec}s），按不超发策略跳过补发，已自动续订下一周期",
-                    envSnapshotJson = attachDeliveryApi(snapshotJson, TriggerEnvSnapshot.DELIVERY_SKIPPED_EXPIRED)
+                    detailNote = "延迟超过 ${thresholdMins} 分钟（+${delaySec}s），按不超发策略跳过补发，已自动续订下一周期",
+                    envSnapshotJson = attachDeliveryApi(
+                        snapshotJson,
+                        TriggerEnvSnapshot.deliveryApiForExpiredThreshold(expiryThresholdMs)
+                    )
                 )
                 continue
             }
@@ -360,13 +395,15 @@ class ReminderForegroundService : Service() {
     private suspend fun collectSnapshotJson(
         dispatchPath: String,
         actualAlarmApi: String?,
-        wakingAlarmAt: Long?
+        wakingAlarmAt: Long?,
+        alarmSlotIndex: Int?
     ): String? =
         runCatching {
             snapshotCollector.collect(
                 dispatchPath = dispatchPath,
                 actualAlarmApi = actualAlarmApi,
-                wakingAlarmAt = wakingAlarmAt
+                wakingAlarmAt = wakingAlarmAt,
+                alarmSlotIndex = alarmSlotIndex
             ).toJson()
         }.getOrNull()
 

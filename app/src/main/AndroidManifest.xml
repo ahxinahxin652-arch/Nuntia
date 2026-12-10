@@ -52,6 +52,11 @@
                 android:value="Persistent background guardian for scheduled reminders to maintain reliable exact-time triggering and display next upcoming reminder status." />
         </service>
 
+        <service
+            android:name=".core.scheduler.ScheduleWatchdogJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <receiver
             android:name=".core.scheduler.AlarmReceiver"
             android:exported="false" />

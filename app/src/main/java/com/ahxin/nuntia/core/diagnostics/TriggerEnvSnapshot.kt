@@ -37,7 +37,8 @@ data class TriggerEnvSnapshot(
     val actualAlarmApi: String? = null,
     val taskExpectedApi: String? = null,
     val wakingAlarmAt: Long? = null,
-    val deliveryApi: String? = null
+    val deliveryApi: String? = null,
+    val alarmSlotIndex: Int? = null
 ) {
     fun toJson(): String = json.encodeToString(this)
 
@@ -56,6 +57,10 @@ data class TriggerEnvSnapshot(
             "路径=${formatDispatchApi(dispatchPath)}",
             "唤醒API=$alarmApiDetail"
         )
+        if (alarmSlotIndex != null) {
+            val slotTag = if (alarmSlotIndex == 0) "#0(主槽)" else "#$alarmSlotIndex(兜底)"
+            parts.add("槽位=$slotTag")
+        }
         if (!deliveryApi.isNullOrBlank()) {
             parts.add("呈递API=$deliveryApi")
         }
@@ -104,8 +109,11 @@ data class TriggerEnvSnapshot(
      * 生成适合日志详情展开区展示的分行键值对列表。
      */
     fun toDisplayRows(): List<Pair<String, String>> {
+        val slotSuffix = alarmSlotIndex?.let { idx ->
+            if (idx == 0) " · 槽位 #0(主槽)" else " · 槽位 #$idx(兜底)"
+        }.orEmpty()
         val rows = mutableListOf(
-            "唤醒与调度" to "${formatDispatchApi(dispatchPath)} · ${shortAlarmApiName(actualAlarmApi) ?: formatScheduleMode(effectiveScheduleMode)}",
+            "唤醒与调度" to "${formatDispatchApi(dispatchPath)} · ${shortAlarmApiName(actualAlarmApi) ?: formatScheduleMode(effectiveScheduleMode)}$slotSuffix",
             "屏幕与省电" to "${formatScreenState(screenState)} · 省电${boolText(powerSaveMode)} · Doze${if (deviceIdleDoze) "开启" else "否"}",
             "系统权限" to "通知${boolText(notifGranted)}(${formatChannelImportance(popupChannelImportance)}) · 闹钟${boolText(exactAlarm)} · 悬浮窗${boolText(overlay)} · 全屏${boolText(fullScreenIntent)}",
             "后台保活" to "电池无限制${boolText(batteryUnrestricted)} · 后台受限${if (backgroundRestricted) "是" else "否"} · 待机档 $standbyBucket",
@@ -130,6 +138,7 @@ data class TriggerEnvSnapshot(
         const val DISPATCH_FGS_BLOCKED = "FGS_BLOCKED"
         const val DISPATCH_SYSTEM_RECOVERY = "SYSTEM_RECOVERY"
         const val DISPATCH_RESCHEDULE_AUDIT = "RESCHEDULE_AUDIT"
+        const val DISPATCH_WATCHDOG_RECOVERY = "WATCHDOG_RECOVERY"
 
         const val SCHEDULE_ALARM_CLOCK = "ALARM_CLOCK"
         const val SCHEDULE_EXACT_IDLE = "EXACT_IDLE"
@@ -155,9 +164,16 @@ data class TriggerEnvSnapshot(
         const val DELIVERY_SKIPPED_IN_CALL = "Skipped(InCall)"
         const val DELIVERY_SKIPPED_EXPIRED = "Skipped(Expired>5m)"
         const val DELIVERY_FGS_BLOCKED = "startForegroundService(Blocked)"
+        const val DELIVERY_FGS_BLOCKED_BANNER = "BroadcastReceiver(FallbackBanner)"
         const val DELIVERY_SYSTEM_RECOVERY = "SystemBootReceiver(Reschedule)"
         const val DELIVERY_RESCHEDULE_AUDIT = "AlarmScheduler(Audit)"
+        const val DELIVERY_WATCHDOG_AUDIT = "JobScheduler(Watchdog)"
         const val DELIVERY_FAILED = "ExecutionFailed"
+
+        fun deliveryApiForExpiredThreshold(thresholdMs: Long): String {
+            val mins = (thresholdMs / 60_000L).coerceAtLeast(1L)
+            return "Skipped(Expired>${mins}m)"
+        }
 
         const val SCREEN_UNLOCKED = "UNLOCKED"
         const val SCREEN_LOCKED_ON = "LOCKED_ON"
@@ -183,6 +199,7 @@ data class TriggerEnvSnapshot(
             DISPATCH_FGS_BLOCKED -> "冷启动被拦截"
             DISPATCH_SYSTEM_RECOVERY -> "系统恢复"
             DISPATCH_RESCHEDULE_AUDIT -> "重算巡检"
+            DISPATCH_WATCHDOG_RECOVERY -> "看门狗巡检"
             else -> code
         }
 
@@ -192,6 +209,7 @@ data class TriggerEnvSnapshot(
             DISPATCH_FGS_BLOCKED -> "冷启动被拦截(startForegroundService)"
             DISPATCH_SYSTEM_RECOVERY -> "系统恢复(SystemBootReceiver)"
             DISPATCH_RESCHEDULE_AUDIT -> "重算巡检(AlarmScheduler)"
+            DISPATCH_WATCHDOG_RECOVERY -> "看门狗巡检(JobScheduler)"
             else -> code
         }
 

@@ -25,6 +25,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
@@ -35,6 +37,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.ahxin.nuntia.core.datastore.UserPreferences
 import com.ahxin.nuntia.core.datastore.UserPreferencesRepository
+import com.ahxin.nuntia.core.scheduler.AlarmRescheduler
 import com.ahxin.nuntia.core.scheduler.ReminderForegroundService
 import com.ahxin.nuntia.feature.cron.editor.TaskEditorScreen
 import com.ahxin.nuntia.feature.cron.list.HomeScreen
@@ -45,6 +48,7 @@ import com.ahxin.nuntia.feature.settings.SettingsScreen
 import com.ahxin.nuntia.feature.todo.TodoPlaceholderScreen
 import com.ahxin.nuntia.ui.theme.LocalNuntiaMotion
 import com.ahxin.nuntia.ui.theme.NuntiaTheme
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 
@@ -75,6 +79,7 @@ private data class BottomNavTab(
 class MainActivity : ComponentActivity() {
 
     private val prefsRepo: UserPreferencesRepository by inject()
+    private val alarmRescheduler: AlarmRescheduler by inject()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -106,6 +111,11 @@ class MainActivity : ComponentActivity() {
                     LaunchedEffect(currentPrefs.keepAliveServiceEnabled) {
                         if (currentPrefs.keepAliveServiceEnabled) {
                             ReminderForegroundService.syncDaemon(this@MainActivity)
+                        }
+                    }
+                    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+                        scope.launch(Dispatchers.IO) {
+                            runCatching { alarmRescheduler.rescheduleIfStaleOrUnregistered() }
                         }
                     }
                     NuntiaMainApp()

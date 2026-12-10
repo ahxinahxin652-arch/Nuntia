@@ -4,6 +4,42 @@
 
 ---
 
+## v1.4.0（2026-12-08）· 中迭代
+### 新增（Added）
+- **4 槽滚动预埋闹钟引擎（`AlarmSlotPlanner` + `AlarmScheduler`）**：
+  - 将全局单一闹钟槽位升级为最多 **4 个去重滚动槽位**（`requestCode = 9001..9004`，测试触发统一迁至 `9000`，共享 `showIntent = 9100`）；使用最小堆多路归并合并所有开启任务的正常周期与 Snooze（1 秒去重窗口、额外预埋 7 天前瞻上限，且保证低频任务首槽保留）。
+  - 引入槽位列表与权限态**差量跳过**机制，无变更时不重复发起 `AlarmManager` IPC；通过 `EXTRA_ALARM_SLOT_INDEX` 透传槽位号，诊断日志与详情页明确区分「主槽 `#0`」与「兜底槽 `#1~#3`」救场。
+- **零依赖原生 `JobScheduler` 周期巡检看门狗（`ScheduleWatchdogScheduler` / `ScheduleWatchdogJobService`）**：
+  - 有开启任务时注册 30 分钟周期（10 分钟弹性窗口、`setPersisted(true)`、`JOB_ID = 9501`）的原生系统 Job，无开启任务时自动取消实现空载零唤醒零耗电；进程曾被清理断链时在进程内直接补挂 4 槽闹钟并写入 `WATCHDOG_RECOVERY` 审计记录，同时尽力同步常驻守护状态。
+- **`AlarmReceiver` 冷启动 FGS 被拦截时的保底横幅 + 续链机制**：
+  - 当系统拦截 `startForegroundService()` 抛出异常时，在 `goAsync()` 10 秒窗口内先推进当前到期周期防止死循环，对未过期任务**直接通过 `NotificationHelper.postReminderBanner()` 发送高优保底横幅提醒**（不受 FGS 限制，记 `BroadcastReceiver(FallbackBanner)` 降级日志），并立即重挂后续 4 槽闹钟确保调度链不断裂。
+
+### 优化（Changed）
+- **动态过期不超发阈值（`TriggerExpiryPolicy`）**：精确闹钟态（`setAlarmClock`）保持严格 **5 分钟**不超发阈值；当用户撤回精确闹钟权限进入 `setAndAllowWhileIdle` 非精确降级态时，自动放宽至 **15 分钟**，避免 Android/HyperOS 批处理延迟把降级提醒误判跳过，同时日志备注与呈递标签动态反映实际阈值（`Skipped(Expired>5m)` / `Skipped(Expired>15m)`）。
+- **权限恢复闭环与国产 ROM 防误关体验**：
+  - `PermissionHealthScreen` 在 `ON_RESUME` 检测到精确闹钟权限状态变化时毫秒级主动重排切回 `setAlarmClock()`，并在未授权时提示「`未开启将降级并延迟 5–15 分钟`」。
+  - `SettingsScreen` 在国产定制 ROM 上尝试关闭「后台常驻守护」时弹出二次风险确认弹窗；同步更新 `XiaomiRomStrategy` 保活指引，清晰区分最稳方案（省电无限制，待机零轮询）与最小推荐组合。
+- **补全 R8 诊断快照序列化保活规则**：在 `app/src/main/keepRules/rules.keep` 补充 `com.ahxin.nuntia.core.diagnostics.**$$serializer` 与 `Companion` / `serializer(...)` 保活规则，防止未来扩大优化范围引发反序列化异常。
+
+---
+
+## v1.3.5（2026-12-08）· 小迭代
+### 新增（Added）
+- **新增断链跨周期漏报估算器（`MissedCycleEstimator`）与调度自愈纯策略判定器（`ScheduleSelfHealPolicy`）**：
+  - 排程巡检发现过期超阈值任务时，自动结合 Cron 表达式与免打扰规则估算断链期间错过的触发次数（设 999 次上限防高频阻塞），并在 `MISSED` 诊断日志备注中明确记录原计划时间、估算错过次数与可读延迟时长（如 `自 20:40 起已错过约 8 次提醒（延迟 +2h33m）`）。
+  - 统一收口自愈触发条件（冷重启 `lastRegisteredAlarmApi == null/NONE`、精确闹钟权限与已注册 API 不一致、缺失下次触发点、过期超阈值或精确态超宽限期未推进），健康状态下直接短路零开销。
+- **全入口接入断链自愈闭环**：
+  - `MainActivity` 在隐私合规通过后，每次 `ON_RESUME` 异步执行 `alarmRescheduler.rescheduleIfStaleOrUnregistered()`，无论是否开启常驻守护，回到 App 即自动补挂闹钟、切换权限恢复后的 `setAlarmClock` 并补记 `MISSED`。
+  - `ReminderForegroundService` 的冷启动 `ACTION_SYNC_DAEMON` 路径先执行轻量自愈再刷新常驻通知（进程内热刷新 `syncDaemonInProcess()` 仅刷新通知，避免双重重排）；同时为 `handleDueTrigger()` 补充协程 `Mutex` 串行锁防止并发重响。
+  - `HomeViewModel` 新增独立于 `combine` 的 10 秒防抖自愈监测，避开非精确降级模式的批处理等待期。
+
+### 修复（Fixed）
+- **修复进程被系统清理后重开 App 首页死卡「`0 秒后`」且 `唤醒API=NONE` 的严重缺陷**：优化 `HomeViewModel.formatCountdown()`，在 `[-5s, +1s)` 触发窗口内显示「`即将触发`」，超过 5 秒宽限期后精确态显示「`同步排程中…`」、非精确降级态显示「`等待系统唤醒…`」，彻底消除负时间截断死卡。
+- **修复重排巡检竞态静默吞提醒的隐蔽问题**：在 `AlarmScheduler` 中通过协程 `Mutex` 串行化重排，并按 `ScheduleSelfHealPolicy.classifyTriggerTimestamp()` 严格保护 `0 ~ 过期阈值` 内的在途/待触发任务（含正常任务与 Snooze），不再在刚过计划点时静默推进覆盖。
+- **修复手动关闭/重算任务抹除漏报历史的问题**：在 `TaskRepository.toggleEnabled(false)` 与 `recalculateAllAndReschedule()` 覆写 `nextTriggerAt` 前先保留过期 `MISSED` 审计记录，并同步统一 `SystemBootReceiver` 过期判定与多周期估算口径。
+
+---
+
 ## v1.3.4（2026-12-02）· 小迭代
 ### 修复（Fixed）
 - **修复 Release 版冷启动即闪退（`IllegalAccessError`）**：解决 AGP `9.5.2` + R8 在对 `kotlin.**` 执行 `packageScope` 激进重打包时，将 Kotlin 标准库多文件门面继承链中的子类 `kotlin.sequences.SequencesKt___SequencesJvmKt` 重打包到根包，而其父类 `kotlin.sequences.SequencesKt__SequenceBuilderKt` 仍保留在 `kotlin.sequences` 包且维持 package-private 可见性，导致冷启动初始化协程 `Dispatchers.Main`（`MainDispatcherLoader`）时触发 `java.lang.IllegalAccessError: Class kotlin.sequences.d extended by class gy1 is inaccessible` 的严重缺陷。

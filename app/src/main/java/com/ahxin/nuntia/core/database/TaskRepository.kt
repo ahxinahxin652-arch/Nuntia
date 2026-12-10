@@ -9,7 +9,11 @@ import com.ahxin.nuntia.core.cron.CronTriggerCalculator
 import com.ahxin.nuntia.core.cron.CronValidationResult
 import com.ahxin.nuntia.core.cron.CronValidator
 import com.ahxin.nuntia.core.datastore.UserPreferencesRepository
+import com.ahxin.nuntia.core.diagnostics.TriggerEnvSnapshot
 import com.ahxin.nuntia.core.scheduler.AlarmRescheduler
+import com.ahxin.nuntia.core.scheduler.AlarmScheduler
+import com.ahxin.nuntia.core.scheduler.ScheduleSelfHealPolicy
+import com.ahxin.nuntia.core.scheduler.TriggerExpiryPolicy
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -26,7 +30,8 @@ class TaskRepository(
     private val cronValidator: CronValidator,
     private val audioFileManager: AudioFileManager,
     private val backupManager: BackupManager,
-    private val alarmRescheduler: AlarmRescheduler
+    private val alarmRescheduler: AlarmRescheduler,
+    private val logRepository: LogRepository
 ) {
     fun observeActiveTasks(): Flow<List<CronTaskEntity>> = taskDao.observeActiveTasks()
 
@@ -81,14 +86,27 @@ class TaskRepository(
         val task = taskDao.getById(taskId) ?: return
         val now = clock.nowMillis()
         val prefs = prefsRepo.getSnapshot()
+        val zone = clock.currentZoneId()
+        val policy = prefs.toScheduleWindowPolicy(now)
+
+        if (!enabled && task.isEnabled) {
+            recordExpiredMissedAudits(
+                task = task,
+                nowMillis = now,
+                zone = zone,
+                policy = policy,
+                sourcePrefix = "手动停用任务前巡检发现"
+            )
+        }
+
         val nextTrigger = if (enabled) {
             CronTriggerCalculator.computeNextTriggerMillis(
                 cronExpr = task.cronExpr,
                 nowMillis = now,
-                zoneId = clock.currentZoneId(),
+                zoneId = zone,
                 bypassDnd = task.bypassDnd,
                 skipNext = false,
-                policy = prefs.toScheduleWindowPolicy(now)
+                policy = policy
             )
         } else {
             null
@@ -131,6 +149,13 @@ class TaskRepository(
         val zone = clock.currentZoneId()
         val tasks = taskDao.getEnabledTasks()
         for (task in tasks) {
+            recordExpiredMissedAudits(
+                task = task,
+                nowMillis = now,
+                zone = zone,
+                policy = policy,
+                sourcePrefix = "排程全量重算前巡检发现"
+            )
             val next = CronTriggerCalculator.computeNextTriggerMillis(
                 cronExpr = task.cronExpr,
                 nowMillis = now,
@@ -142,6 +167,37 @@ class TaskRepository(
             taskDao.updateScheduleState(task.id, next, task.skipNext, now)
         }
         alarmRescheduler.rescheduleNext()
+    }
+
+    private suspend fun recordExpiredMissedAudits(
+        task: CronTaskEntity,
+        nowMillis: Long,
+        zone: java.time.ZoneId,
+        policy: com.ahxin.nuntia.core.cron.ScheduleWindowPolicy,
+        sourcePrefix: String
+    ) {
+        val expiryThresholdMs = TriggerExpiryPolicy.thresholdForAlarmApi(AlarmScheduler.lastRegisteredAlarmApi)
+        val audits = ScheduleSelfHealPolicy.buildPendingMissedAudits(
+            task = task,
+            nowMillis = nowMillis,
+            zoneId = zone,
+            policy = policy,
+            expiryThresholdMs = expiryThresholdMs,
+            sourcePrefix = sourcePrefix
+        )
+        for (audit in audits) {
+            logRepository.recordLog(
+                taskId = audit.taskId,
+                taskTitle = audit.taskTitle,
+                scheduledAt = audit.scheduledAt,
+                triggeredAt = nowMillis,
+                result = ReminderLogResult.MISSED,
+                detailNote = audit.detailNote,
+                dispatchPath = TriggerEnvSnapshot.DISPATCH_RESCHEDULE_AUDIT,
+                actualAlarmApi = AlarmScheduler.lastRegisteredAlarmApi ?: TriggerEnvSnapshot.API_NONE,
+                deliveryApi = TriggerEnvSnapshot.DELIVERY_RESCHEDULE_AUDIT
+            )
+        }
     }
 
     suspend fun exportBackupJson(): String {

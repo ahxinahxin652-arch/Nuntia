@@ -16,6 +16,13 @@
 -keepclasseswithmembers class com.ahxin.nuntia.core.common.backup.** {
     kotlinx.serialization.KSerializer serializer(...);
 }
+-keep,includedescriptorclasses class com.ahxin.nuntia.core.diagnostics.**$$serializer { *; }
+-keepclassmembers class com.ahxin.nuntia.core.diagnostics.** {
+    *** Companion;
+}
+-keepclasseswithmembers class com.ahxin.nuntia.core.diagnostics.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
 
 # Keep Room entities & enums used in TypeConverters
 -keep class com.ahxin.nuntia.core.database.** { *; }

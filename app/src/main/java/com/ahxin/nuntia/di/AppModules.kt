@@ -70,7 +70,8 @@ val dataModule = module {
             cronValidator = get(),
             audioFileManager = get(),
             backupManager = get(),
-            alarmRescheduler = get()
+            alarmRescheduler = get(),
+            logRepository = get()
         )
     }
 }

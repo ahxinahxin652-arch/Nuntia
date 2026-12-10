@@ -60,7 +60,8 @@ class TriggerEnvSnapshotCollector(
         dispatchPath: String,
         actualAlarmApi: String? = null,
         wakingAlarmAt: Long? = null,
-        deliveryApi: String? = null
+        deliveryApi: String? = null,
+        alarmSlotIndex: Int? = null
     ): TriggerEnvSnapshot {
         val perm = PermissionChecker.check(context)
         val prefs = prefsRepo.getSnapshot()
@@ -117,7 +118,8 @@ class TriggerEnvSnapshotCollector(
             actualAlarmApi = resolvedActualApi,
             taskExpectedApi = if (dispatchPath != "EXPORT_CHECK") taskExpectedApi else null,
             wakingAlarmAt = wakingAlarmAt,
-            deliveryApi = deliveryApi
+            deliveryApi = deliveryApi,
+            alarmSlotIndex = alarmSlotIndex
         )
     }
 

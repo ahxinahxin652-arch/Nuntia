@@ -37,7 +37,10 @@ class XiaomiRomStrategy : RomCompatStrategy {
     override val backgroundPopupPermissionHint: String =
         "小米系统除标准悬浮窗外，请务必在「应用信息 → 权限管理」中同时开启「后台弹出界面」与「锁屏显示」，否则切出 App 后轻弹窗可能被拦截。"
     override val keepAliveGuideSteps: String =
-        "小米 HyperOS / MIUI：\n1. 打开「应用信息 → 省电策略」选择「无限制」；\n2. 开启「自启动」；\n3. 进入「权限管理」开启「悬浮窗」「后台弹出界面」「锁屏显示」；\n4. 最近任务页下拉锁定 Nuntia 防止被一键清理。"
+        "小米 HyperOS / MIUI：\n" +
+            "1. 最稳方案：打开「应用信息 → 省电策略」选择「无限制」（Nuntia 待机零轮询，几乎不额外耗电）；\n" +
+            "2. 最小推荐组合（暂不开省电无限制时）：保持「后台常驻守护」开启 + 开启「自启动」+ 最近任务页下拉锁定 Nuntia（注：未开省电无限制仍可能偶发被系统清理）；\n" +
+            "3. 进入「权限管理」开启「悬浮窗」「后台弹出界面」「锁屏显示」，确保轻弹窗正常弹出。"
 
     override fun buildOemAutoStartIntents(packageName: String): List<Intent> = listOf(
         Intent().setComponent(

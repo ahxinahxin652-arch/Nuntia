@@ -51,16 +51,24 @@ class SystemBootReceiver : BroadcastReceiver(), KoinComponent {
                 val policy = prefsRepo.getSnapshot().toScheduleWindowPolicy(now)
                 val tasks = taskDao.getEnabledTasks()
 
+                val expiryThresholdMs = TriggerExpiryPolicy.thresholdForAlarmApi(AlarmScheduler.lastRegisteredAlarmApi)
                 for (task in tasks) {
-                    val prevNext = task.nextTriggerAt
-                    if (prevNext != null && prevNext < now - 60_000L) {
+                    val audits = ScheduleSelfHealPolicy.buildPendingMissedAudits(
+                        task = task,
+                        nowMillis = now,
+                        zoneId = zone,
+                        policy = policy,
+                        expiryThresholdMs = expiryThresholdMs,
+                        sourcePrefix = "系统事件恢复 ($action) 时发现"
+                    )
+                    for (audit in audits) {
                         logRepository.recordLog(
-                            taskId = task.id,
-                            taskTitle = task.title,
-                            scheduledAt = prevNext,
+                            taskId = audit.taskId,
+                            taskTitle = audit.taskTitle,
+                            scheduledAt = audit.scheduledAt,
                             triggeredAt = now,
                             result = ReminderLogResult.MISSED,
-                            detailNote = "系统事件恢复 ($action) 时发现已错过原计划时间，未补发",
+                            detailNote = audit.detailNote,
                             dispatchPath = TriggerEnvSnapshot.DISPATCH_SYSTEM_RECOVERY,
                             actualAlarmApi = AlarmScheduler.lastRegisteredAlarmApi ?: TriggerEnvSnapshot.API_NONE,
                             deliveryApi = TriggerEnvSnapshot.DELIVERY_SYSTEM_RECOVERY
@@ -75,7 +83,7 @@ class SystemBootReceiver : BroadcastReceiver(), KoinComponent {
                         policy = policy
                     )
                     taskDao.updateScheduleState(task.id, recomputed, task.skipNext, now)
-                    if (task.snoozedUntil != null && task.snoozedUntil < now - 60_000L) {
+                    if (task.snoozedUntil != null && TriggerExpiryPolicy.isExpired(task.snoozedUntil, now, expiryThresholdMs)) {
                         taskDao.updateSnoozeState(task.id, null, 0, now)
                     }
                 }

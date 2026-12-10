@@ -1,5 +1,7 @@
 package com.ahxin.nuntia.core.scheduler
 
+import com.ahxin.nuntia.core.diagnostics.TriggerEnvSnapshot
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -28,5 +30,58 @@ class TriggerExpiryPolicyTest {
         val hoursLate = scheduled + 41_504_299L
         assertTrue(TriggerExpiryPolicy.isExpired(scheduled, justOver))
         assertTrue(TriggerExpiryPolicy.isExpired(scheduled, hoursLate))
+    }
+
+    @Test
+    fun `thresholdForAlarmApi adapts to 15 minutes in inexact fallback mode and 5 minutes otherwise`() {
+        assertEquals(
+            TriggerExpiryPolicy.DEFAULT_EXPIRY_THRESHOLD_MS,
+            TriggerExpiryPolicy.thresholdForAlarmApi(TriggerEnvSnapshot.API_SET_ALARM_CLOCK)
+        )
+        assertEquals(
+            TriggerExpiryPolicy.INEXACT_FALLBACK_EXPIRY_THRESHOLD_MS,
+            TriggerExpiryPolicy.thresholdForAlarmApi(TriggerEnvSnapshot.API_SET_AND_ALLOW_WHILE_IDLE)
+        )
+        assertEquals(
+            TriggerExpiryPolicy.DEFAULT_EXPIRY_THRESHOLD_MS,
+            TriggerExpiryPolicy.thresholdForAlarmApi(null)
+        )
+
+        // Real HyperOS log #221 case: +13m26s (806,179ms) delay
+        val scheduled = 1_700_000_000_000L
+        val delayed13m26s = scheduled + 806_179L
+        assertTrue(
+            TriggerExpiryPolicy.isExpired(
+                scheduled,
+                delayed13m26s,
+                TriggerExpiryPolicy.thresholdForAlarmApi(TriggerEnvSnapshot.API_SET_ALARM_CLOCK)
+            )
+        )
+        assertFalse(
+            TriggerExpiryPolicy.isExpired(
+                scheduled,
+                delayed13m26s,
+                TriggerExpiryPolicy.thresholdForAlarmApi(TriggerEnvSnapshot.API_SET_AND_ALLOW_WHILE_IDLE)
+            )
+        )
+        assertTrue(
+            TriggerExpiryPolicy.isExpired(
+                scheduled,
+                scheduled + TriggerExpiryPolicy.INEXACT_FALLBACK_EXPIRY_THRESHOLD_MS + 1L,
+                TriggerExpiryPolicy.thresholdForAlarmApi(TriggerEnvSnapshot.API_SET_AND_ALLOW_WHILE_IDLE)
+            )
+        )
+    }
+
+    @Test
+    fun `deliveryApiForExpiredThreshold formats 5m and 15m accurately`() {
+        assertEquals(
+            TriggerEnvSnapshot.DELIVERY_SKIPPED_EXPIRED,
+            TriggerEnvSnapshot.deliveryApiForExpiredThreshold(TriggerExpiryPolicy.DEFAULT_EXPIRY_THRESHOLD_MS)
+        )
+        assertEquals(
+            "Skipped(Expired>15m)",
+            TriggerEnvSnapshot.deliveryApiForExpiredThreshold(TriggerExpiryPolicy.INEXACT_FALLBACK_EXPIRY_THRESHOLD_MS)
+        )
     }
 }

@@ -82,7 +82,8 @@ class LogRepository(
         dispatchPath: String? = null,
         actualAlarmApi: String? = null,
         wakingAlarmAt: Long? = null,
-        deliveryApi: String? = null
+        deliveryApi: String? = null,
+        alarmSlotIndex: Int? = null
     ) {
         val collector = snapshotCollector
         val resolvedSnapshotJson = envSnapshotJson ?: if (collector != null && dispatchPath != null) {
@@ -91,7 +92,8 @@ class LogRepository(
                     dispatchPath = dispatchPath,
                     actualAlarmApi = actualAlarmApi,
                     wakingAlarmAt = wakingAlarmAt,
-                    deliveryApi = deliveryApi
+                    deliveryApi = deliveryApi,
+                    alarmSlotIndex = alarmSlotIndex
                 ).toJson()
             }.getOrNull()
         } else {

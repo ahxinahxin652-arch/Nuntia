@@ -68,6 +68,7 @@ import com.ahxin.nuntia.core.database.CallConflictPolicy
 import com.ahxin.nuntia.core.database.DismissGestureType
 import com.ahxin.nuntia.core.database.VolumeKeyAction
 import com.ahxin.nuntia.core.datastore.UserPreferences
+import com.ahxin.nuntia.core.rom.RomStrategyProvider
 import com.ahxin.nuntia.ui.components.SettingsGroupCard
 import com.ahxin.nuntia.ui.components.SettingsRowItem
 import com.ahxin.nuntia.ui.components.SettingsSectionTitle
@@ -108,8 +109,10 @@ fun SettingsScreen(
         viewModel.refreshAudioStats()
     }
 
+    val romStrategy = remember { RomStrategyProvider.current() }
     var activeSheet by remember { mutableStateOf<SettingsSheet?>(null) }
     var showAboutDialog by remember { mutableStateOf(false) }
+    var showDisableKeepAliveDialog by remember { mutableStateOf(false) }
 
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
@@ -243,11 +246,15 @@ fun SettingsScreen(
                     title = "后台常驻守护",
                     checked = prefs.keepAliveServiceEnabled,
                     onCheckedChange = { enabled ->
-                        viewModel.setKeepAliveServiceEnabled(context, enabled)
-                        scope.launch {
-                            snackbarHostState.showSnackbar(
-                                if (enabled) "已开启后台常驻守护" else "已关闭常驻守护，改为按需唤醒"
-                            )
+                        if (!enabled && prefs.keepAliveServiceEnabled && romStrategy.isOemCustomized) {
+                            showDisableKeepAliveDialog = true
+                        } else {
+                            viewModel.setKeepAliveServiceEnabled(context, enabled)
+                            scope.launch {
+                                snackbarHostState.showSnackbar(
+                                    if (enabled) "已开启后台常驻守护" else "已关闭常驻守护，改为按需唤醒"
+                                )
+                            }
                         }
                     }
                 )
@@ -429,6 +436,36 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+
+    if (showDisableKeepAliveDialog) {
+        AlertDialog(
+            onDismissRequest = { showDisableKeepAliveDialog = false },
+            title = { Text("确认关闭后台常驻守护？") },
+            text = {
+                Text(
+                    "当前为国产定制系统，关闭常驻守护后若未开启「省电无限制」与「允许自启动」，应用退后台时容易被系统清理导致漏提醒。\n\n建议保持开启以维持稳定准点唤醒。"
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showDisableKeepAliveDialog = false }) {
+                    Text("保持开启（推荐）")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showDisableKeepAliveDialog = false
+                        viewModel.setKeepAliveServiceEnabled(context, false)
+                        scope.launch {
+                            snackbarHostState.showSnackbar("已关闭常驻守护，改为按需唤醒")
+                        }
+                    }
+                ) {
+                    Text("仍要关闭")
+                }
+            }
+        )
     }
 
     if (showAboutDialog) {

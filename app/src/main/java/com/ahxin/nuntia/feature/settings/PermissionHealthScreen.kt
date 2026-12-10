@@ -33,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,11 +46,15 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.ahxin.nuntia.core.rom.RomStrategyProvider
 import com.ahxin.nuntia.core.rom.RomType
+import com.ahxin.nuntia.core.scheduler.AlarmRescheduler
 import com.ahxin.nuntia.ui.components.SettingsGroupCard
 import com.ahxin.nuntia.ui.components.SettingsRowDivider
 import com.ahxin.nuntia.ui.components.SettingsSectionTitle
 import com.ahxin.nuntia.ui.theme.StatusSuccess
 import com.ahxin.nuntia.ui.theme.StatusWarning
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
 
 /**
  * 权限体检与分 ROM 保活指引页面（S6）。
@@ -61,10 +66,12 @@ import com.ahxin.nuntia.ui.theme.StatusWarning
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PermissionHealthScreen(
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    alarmRescheduler: AlarmRescheduler = koinInject()
 ) {
     val context = LocalContext.current
     val currentStrategy = remember { RomStrategyProvider.current() }
+    val scope = rememberCoroutineScope()
     var status by remember { mutableStateOf(PermissionChecker.check(context)) }
 
     val romTabs = remember {
@@ -82,7 +89,18 @@ fun PermissionHealthScreen(
     var selectedRomIdx by remember { mutableIntStateOf(initialTabIdx) }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        status = PermissionChecker.check(context)
+        val updated = PermissionChecker.check(context)
+        val exactChanged = updated.exactAlarmGranted != status.exactAlarmGranted
+        status = updated
+        scope.launch(Dispatchers.IO) {
+            runCatching {
+                if (exactChanged) {
+                    alarmRescheduler.rescheduleNext()
+                } else {
+                    alarmRescheduler.rescheduleIfStaleOrUnregistered()
+                }
+            }
+        }
     }
 
     val notificationLauncher = rememberLauncherForActivityResult(
@@ -153,6 +171,7 @@ fun PermissionHealthScreen(
                 )
                 PermissionRow(
                     title = "精确闹钟权限",
+                    subtitle = if (status.exactAlarmGranted) null else "未开启将降级并延迟 5–15 分钟",
                     badgeText = if (status.exactAlarmGranted) "已就绪" else "去开启",
                     badgeColor = if (status.exactAlarmGranted) StatusSuccess else StatusWarning,
                     onAction = { PermissionChecker.openExactAlarmSettings(context) }
@@ -255,6 +274,7 @@ fun PermissionHealthScreen(
 @Composable
 private fun PermissionRow(
     title: String,
+    subtitle: String? = null,
     badgeText: String,
     badgeColor: Color,
     showDivider: Boolean = true,
@@ -269,12 +289,21 @@ private fun PermissionRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f)
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                if (!subtitle.isNullOrBlank()) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = StatusWarning,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
+            }
             Box(
                 modifier = Modifier
                     .padding(start = 12.dp)
