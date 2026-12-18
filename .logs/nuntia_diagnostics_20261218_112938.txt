@@ -1,0 +1,1034 @@
+======================================================================
+Nuntia 近 7 日提醒触发与延迟诊断报告
+======================================================================
+导出时间：2026-12-18 11:29:37 (Asia/Shanghai)
+应用版本：v1.4.0 (versionCode=10)
+设备型号：Xiaomi 2211133C | Android 16 (API 36)
+ROM 策略：小米 HyperOS / MIUI 适配模式
+导出时实时权限：路径=EXPORT_CHECK | 唤醒API=AlarmManager.setAlarmClock | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 15:48:42
+说明：厂商私有开关（自启动 / 后台弹出界面 / 锁屏显示）无 Android 公开读取接口，日志绝不猜测造假，请结合每条记录的「路径=热分发/冷启动」与「上次退出」综合定位。
+
+--- 近 7 日统计总览 ---
+记录总数：339 条（自动完成 210 / 用户关闭 23 / 降级 106 / 错过不超发 0 / 跳过 0 / 稍后 0 / 超时 0 / 异常 0）
+正常延迟：均值 +135ms | P95 +1.02s (1023ms) | 最大 +1.73s (1726ms)
+唤醒统计：热分发 339 次 | 冷启动/受限 0 次 | 无快照历史记录 0 条
+API 统计：setAlarmClock 339 次 | setAndAllowWhileIdle 0 次
+
+--- 详细触发日志（按实际触发时间倒序，完整记录） ---
+#001 | 计划 2026-12-18 11:20:00.000 -> 实际 2026-12-18 11:20:00.041 (+41ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 15:48:42
+#002 | 计划 2026-12-18 11:00:00.000 -> 实际 2026-12-18 11:00:00.054 (+54ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 15:48:42
+#003 | 计划 2026-12-18 11:00:00.000 -> 实际 2026-12-18 11:00:00.054 (+54ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 15:48:42
+#004 | 计划 2026-12-18 10:40:00.000 -> 实际 2026-12-18 10:40:00.040 (+40ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 15:48:42
+#005 | 计划 2026-12-18 10:30:00.000 -> 实际 2026-12-18 10:30:00.019 (+19ms) | [DEGRADED] 工作日久坐起身拉伸
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 15:48:42
+#006 | 计划 2026-12-18 10:20:00.000 -> 实际 2026-12-18 10:20:00.078 (+78ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=亮屏锁屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 15:48:42
+#007 | 计划 2026-12-18 10:00:00.000 -> 实际 2026-12-18 10:00:00.055 (+55ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 15:48:42
+#008 | 计划 2026-12-18 10:00:00.000 -> 实际 2026-12-18 10:00:00.055 (+55ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 15:48:42
+#009 | 计划 2026-12-18 09:40:00.000 -> 实际 2026-12-18 09:40:00.015 (+15ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：通话/会议中自动降级为仅轻震 + 横幅提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=Vibrator+NotificationManager(InCall) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 15:48:42
+#010 | 计划 2026-12-18 09:30:00.000 -> 实际 2026-12-18 09:30:00.029 (+29ms) | [DEGRADED] 工作日久坐起身拉伸
+     备注：通话/会议中自动降级为仅轻震 + 横幅提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=Vibrator+NotificationManager(InCall) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 15:48:42
+#011 | 计划 2026-12-18 09:20:00.000 -> 实际 2026-12-18 09:20:00.096 (+96ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：通话/会议中自动降级为仅轻震 + 横幅提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=Vibrator+NotificationManager(InCall) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 15:48:42
+#012 | 计划 2026-12-18 09:00:00.000 -> 实际 2026-12-18 09:00:00.078 (+78ms) | [DEGRADED] 整点补水提醒
+     备注：通话/会议中自动降级为仅轻震 + 横幅提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=Vibrator+NotificationManager(InCall) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 15:48:42
+#013 | 计划 2026-12-18 09:00:00.000 -> 实际 2026-12-18 09:00:00.078 (+78ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：通话/会议中自动降级为仅轻震 + 横幅提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=Vibrator+NotificationManager(InCall) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 15:48:42
+#014 | 计划 2026-12-17 22:20:00.000 -> 实际 2026-12-17 22:20:00.027 (+27ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 15:48:42
+#015 | 计划 2026-12-17 22:00:00.000 -> 实际 2026-12-17 22:00:00.088 (+88ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 15:48:42
+#016 | 计划 2026-12-17 21:40:00.000 -> 实际 2026-12-17 21:40:00.056 (+56ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 15:48:42
+#017 | 计划 2026-12-17 21:20:00.000 -> 实际 2026-12-17 21:20:00.033 (+33ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 15:48:42
+#018 | 计划 2026-12-17 21:00:00.000 -> 实际 2026-12-17 21:00:00.057 (+57ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 15:48:42
+#019 | 计划 2026-12-17 21:00:00.000 -> 实际 2026-12-17 21:00:00.057 (+57ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 15:48:42
+#020 | 计划 2026-12-17 20:40:00.000 -> 实际 2026-12-17 20:40:00.084 (+84ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 15:48:42
+#021 | 计划 2026-12-17 20:20:00.000 -> 实际 2026-12-17 20:20:00.066 (+66ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 15:48:42
+#022 | 计划 2026-12-17 20:00:00.000 -> 实际 2026-12-17 20:00:00.009 (+9ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 15:48:42
+#023 | 计划 2026-12-17 20:00:00.000 -> 实际 2026-12-17 20:00:00.009 (+9ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 15:48:42
+#024 | 计划 2026-12-17 19:40:00.000 -> 实际 2026-12-17 19:40:00.097 (+97ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 15:48:42
+#025 | 计划 2026-12-17 19:20:00.000 -> 实际 2026-12-17 19:20:00.021 (+21ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 15:48:42
+#026 | 计划 2026-12-17 19:00:00.000 -> 实际 2026-12-17 19:00:00.035 (+35ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 15:48:42
+#027 | 计划 2026-12-17 19:00:00.000 -> 实际 2026-12-17 19:00:00.035 (+35ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 15:48:42
+#028 | 计划 2026-12-17 18:40:00.000 -> 实际 2026-12-17 18:40:00.031 (+31ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 15:48:42
+#029 | 计划 2026-12-17 18:30:00.000 -> 实际 2026-12-17 18:30:00.016 (+16ms) | [AUTO_COMPLETED] 工作日久坐起身拉伸
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 15:48:42
+#030 | 计划 2026-12-17 18:20:00.000 -> 实际 2026-12-17 18:20:00.106 (+106ms) | [USER_DISMISSED] 20-20-20 护眼提醒
+     备注：轻触模式 B 轻弹窗提前关闭并同步停音
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 15:48:42
+#031 | 计划 2026-12-17 18:00:00.000 -> 实际 2026-12-17 18:00:00.034 (+34ms) | [USER_DISMISSED] 20-20-20 护眼提醒
+     备注：轻触模式 B 轻弹窗提前关闭并同步停音
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 15:48:42
+#032 | 计划 2026-12-17 17:40:00.000 -> 实际 2026-12-17 17:40:00.179 (+179ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 15:48:42
+#033 | 计划 2026-12-17 17:30:00.000 -> 实际 2026-12-17 17:30:00.027 (+27ms) | [AUTO_COMPLETED] 工作日久坐起身拉伸
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 15:48:42
+#034 | 计划 2026-12-17 17:20:00.000 -> 实际 2026-12-17 17:20:00.064 (+64ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 15:48:42
+#035 | 计划 2026-12-17 17:00:00.000 -> 实际 2026-12-17 17:00:00.087 (+87ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 15:48:42
+#036 | 计划 2026-12-17 17:00:00.000 -> 实际 2026-12-17 17:00:00.087 (+87ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 15:48:42
+#037 | 计划 2026-12-17 16:40:00.000 -> 实际 2026-12-17 16:40:00.022 (+22ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 15:48:42
+#038 | 计划 2026-12-17 16:30:00.000 -> 实际 2026-12-17 16:30:00.021 (+21ms) | [AUTO_COMPLETED] 工作日久坐起身拉伸
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 15:48:42
+#039 | 计划 2026-12-17 16:20:00.000 -> 实际 2026-12-17 16:20:00.034 (+34ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 15:48:42
+#040 | 计划 2026-12-17 16:00:00.000 -> 实际 2026-12-17 16:00:00.075 (+75ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 15:48:42
+#041 | 计划 2026-12-17 16:00:00.000 -> 实际 2026-12-17 16:00:00.075 (+75ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 15:48:42
+#042 | 计划 2026-12-17 15:40:00.000 -> 实际 2026-12-17 15:40:00.044 (+44ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 09:12:29
+#043 | 计划 2026-12-17 15:30:00.000 -> 实际 2026-12-17 15:30:00.016 (+16ms) | [AUTO_COMPLETED] 工作日久坐起身拉伸
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 09:12:29
+#044 | 计划 2026-12-17 15:20:00.000 -> 实际 2026-12-17 15:20:00.026 (+26ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 09:12:29
+#045 | 计划 2026-12-17 15:00:00.000 -> 实际 2026-12-17 15:00:01.673 (+1.67s (1673ms)) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 09:12:29
+#046 | 计划 2026-12-17 15:00:00.000 -> 实际 2026-12-17 15:00:01.673 (+1.67s (1673ms)) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 09:12:29
+#047 | 计划 2026-12-17 14:40:00.000 -> 实际 2026-12-17 14:40:00.016 (+16ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 09:12:29
+#048 | 计划 2026-12-17 14:30:00.000 -> 实际 2026-12-17 14:30:00.019 (+19ms) | [USER_DISMISSED] 工作日久坐起身拉伸
+     备注：轻触模式 B 轻弹窗提前关闭并同步停音
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 09:12:29
+#049 | 计划 2026-12-17 14:20:00.000 -> 实际 2026-12-17 14:20:01.726 (+1.73s (1726ms)) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 09:12:29
+#050 | 计划 2026-12-17 14:00:00.000 -> 实际 2026-12-17 14:00:00.088 (+88ms) | [DEGRADED] 整点补水提醒
+     备注：通话/会议中自动降级为仅轻震 + 横幅提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=Vibrator+NotificationManager(InCall) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 09:12:29
+#051 | 计划 2026-12-17 14:00:00.000 -> 实际 2026-12-17 14:00:00.088 (+88ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：通话/会议中自动降级为仅轻震 + 横幅提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=Vibrator+NotificationManager(InCall) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 09:12:29
+#052 | 计划 2026-12-17 13:40:00.000 -> 实际 2026-12-17 13:40:00.096 (+96ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 09:12:29
+#053 | 计划 2026-12-17 13:30:00.000 -> 实际 2026-12-17 13:30:00.027 (+27ms) | [DEGRADED] 工作日久坐起身拉伸
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 09:12:29
+#054 | 计划 2026-12-17 13:20:00.000 -> 实际 2026-12-17 13:20:00.087 (+87ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 09:12:29
+#055 | 计划 2026-12-17 13:00:00.000 -> 实际 2026-12-17 13:00:00.026 (+26ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 09:12:29
+#056 | 计划 2026-12-17 13:00:00.000 -> 实际 2026-12-17 13:00:00.026 (+26ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 09:12:29
+#057 | 计划 2026-12-17 12:40:00.000 -> 实际 2026-12-17 12:40:00.026 (+26ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 09:12:29
+#058 | 计划 2026-12-17 12:30:00.000 -> 实际 2026-12-17 12:30:00.034 (+34ms) | [USER_DISMISSED] 工作日久坐起身拉伸
+     备注：轻触模式 B 轻弹窗提前关闭并同步停音
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 09:12:29
+#059 | 计划 2026-12-17 12:20:00.000 -> 实际 2026-12-17 12:20:00.151 (+151ms) | [USER_DISMISSED] 20-20-20 护眼提醒
+     备注：轻触模式 B 轻弹窗提前关闭并同步停音
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 09:12:29
+#060 | 计划 2026-12-17 12:00:00.000 -> 实际 2026-12-17 12:00:00.070 (+70ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 09:12:29
+#061 | 计划 2026-12-17 12:00:00.000 -> 实际 2026-12-17 12:00:00.070 (+70ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 09:12:29
+#062 | 计划 2026-12-17 11:40:00.000 -> 实际 2026-12-17 11:40:00.045 (+45ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=亮屏锁屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 09:12:29
+#063 | 计划 2026-12-17 11:30:00.000 -> 实际 2026-12-17 11:30:00.018 (+18ms) | [AUTO_COMPLETED] 工作日久坐起身拉伸
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 09:12:29
+#064 | 计划 2026-12-17 11:20:00.000 -> 实际 2026-12-17 11:20:00.027 (+27ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 09:12:29
+#065 | 计划 2026-12-17 11:00:00.000 -> 实际 2026-12-17 11:00:00.032 (+32ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 09:12:29
+#066 | 计划 2026-12-17 11:00:00.000 -> 实际 2026-12-17 11:00:00.032 (+32ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 09:12:29
+#067 | 计划 2026-12-17 10:40:00.000 -> 实际 2026-12-17 10:40:00.030 (+30ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 09:12:29
+#068 | 计划 2026-12-17 10:30:00.000 -> 实际 2026-12-17 10:30:00.033 (+33ms) | [DEGRADED] 工作日久坐起身拉伸
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 09:12:29
+#069 | 计划 2026-12-17 10:20:00.000 -> 实际 2026-12-17 10:20:00.052 (+52ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 09:12:29
+#070 | 计划 2026-12-17 10:00:00.000 -> 实际 2026-12-17 10:00:00.032 (+32ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 09:12:29
+#071 | 计划 2026-12-17 10:00:00.000 -> 实际 2026-12-17 10:00:00.032 (+32ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 09:12:29
+#072 | 计划 2026-12-17 09:40:00.000 -> 实际 2026-12-17 09:40:00.035 (+35ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 09:12:29
+#073 | 计划 2026-12-17 09:30:00.000 -> 实际 2026-12-17 09:30:00.044 (+44ms) | [AUTO_COMPLETED] 工作日久坐起身拉伸
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 09:12:29
+#074 | 计划 2026-12-17 09:20:00.000 -> 实际 2026-12-17 09:20:00.069 (+69ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-17 09:12:29
+#075 | 计划 2026-12-17 09:00:00.000 -> 实际 2026-12-17 09:00:00.098 (+98ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-16 14:32:08
+#076 | 计划 2026-12-17 09:00:00.000 -> 实际 2026-12-17 09:00:00.098 (+98ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-16 14:32:08
+#077 | 计划 2026-12-16 22:20:00.000 -> 实际 2026-12-16 22:20:00.046 (+46ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-16 14:32:08
+#078 | 计划 2026-12-16 22:00:00.000 -> 实际 2026-12-16 22:00:00.017 (+17ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-16 14:32:08
+#079 | 计划 2026-12-16 21:40:00.000 -> 实际 2026-12-16 21:40:00.056 (+56ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-16 14:32:08
+#080 | 计划 2026-12-16 21:20:00.000 -> 实际 2026-12-16 21:20:00.089 (+89ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-16 14:32:08
+#081 | 计划 2026-12-16 21:00:00.000 -> 实际 2026-12-16 21:00:00.035 (+35ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-16 14:32:08
+#082 | 计划 2026-12-16 21:00:00.000 -> 实际 2026-12-16 21:00:00.035 (+35ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-16 14:32:08
+#083 | 计划 2026-12-16 20:40:00.000 -> 实际 2026-12-16 20:40:00.059 (+59ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-16 14:32:08
+#084 | 计划 2026-12-16 20:20:00.000 -> 实际 2026-12-16 20:20:01.330 (+1.33s (1330ms)) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-16 14:32:08
+#085 | 计划 2026-12-16 20:00:00.000 -> 实际 2026-12-16 20:00:00.042 (+42ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-16 14:32:08
+#086 | 计划 2026-12-16 20:00:00.000 -> 实际 2026-12-16 20:00:00.042 (+42ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-16 14:32:08
+#087 | 计划 2026-12-16 19:40:00.000 -> 实际 2026-12-16 19:40:00.106 (+106ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-16 14:32:08
+#088 | 计划 2026-12-16 19:20:00.000 -> 实际 2026-12-16 19:20:00.334 (+334ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-16 14:32:08
+#089 | 计划 2026-12-16 19:00:00.000 -> 实际 2026-12-16 19:00:00.011 (+11ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-16 14:32:08
+#090 | 计划 2026-12-16 19:00:00.000 -> 实际 2026-12-16 19:00:00.011 (+11ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-16 14:32:08
+#091 | 计划 2026-12-16 18:40:00.000 -> 实际 2026-12-16 18:40:00.058 (+58ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-16 14:32:08
+#092 | 计划 2026-12-16 18:30:00.000 -> 实际 2026-12-16 18:30:00.081 (+81ms) | [DEGRADED] 工作日久坐起身拉伸
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-16 14:32:08
+#093 | 计划 2026-12-16 18:20:00.000 -> 实际 2026-12-16 18:20:00.061 (+61ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-16 14:32:08
+#094 | 计划 2026-12-16 18:00:00.000 -> 实际 2026-12-16 18:00:00.059 (+59ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-16 14:32:08
+#095 | 计划 2026-12-16 18:00:00.000 -> 实际 2026-12-16 18:00:00.059 (+59ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-16 14:32:08
+#096 | 计划 2026-12-16 17:40:00.000 -> 实际 2026-12-16 17:40:00.032 (+32ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-16 14:32:08
+#097 | 计划 2026-12-16 17:30:00.000 -> 实际 2026-12-16 17:30:01.390 (+1.39s (1390ms)) | [DEGRADED] 工作日久坐起身拉伸
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-16 14:32:08
+#098 | 计划 2026-12-16 17:20:00.000 -> 实际 2026-12-16 17:20:00.063 (+63ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-16 14:32:08
+#099 | 计划 2026-12-16 17:00:00.000 -> 实际 2026-12-16 17:00:00.081 (+81ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-16 14:32:08
+#100 | 计划 2026-12-16 17:00:00.000 -> 实际 2026-12-16 17:00:00.081 (+81ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-16 14:32:08
+#101 | 计划 2026-12-16 16:40:00.000 -> 实际 2026-12-16 16:40:00.093 (+93ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-16 14:32:08
+#102 | 计划 2026-12-16 16:30:00.000 -> 实际 2026-12-16 16:30:00.027 (+27ms) | [AUTO_COMPLETED] 工作日久坐起身拉伸
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-16 14:32:08
+#103 | 计划 2026-12-16 16:20:00.000 -> 实际 2026-12-16 16:20:00.079 (+79ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-16 14:32:08
+#104 | 计划 2026-12-16 16:00:00.000 -> 实际 2026-12-16 16:00:00.074 (+74ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-16 14:32:08
+#105 | 计划 2026-12-16 16:00:00.000 -> 实际 2026-12-16 16:00:00.074 (+74ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-16 14:32:08
+#106 | 计划 2026-12-16 15:40:00.000 -> 实际 2026-12-16 15:40:00.104 (+104ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-16 14:32:08
+#107 | 计划 2026-12-16 15:30:00.000 -> 实际 2026-12-16 15:30:00.016 (+16ms) | [AUTO_COMPLETED] 工作日久坐起身拉伸
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-16 14:32:08
+#108 | 计划 2026-12-16 15:20:00.000 -> 实际 2026-12-16 15:20:00.102 (+102ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-16 14:32:08
+#109 | 计划 2026-12-16 15:00:00.000 -> 实际 2026-12-16 15:00:00.016 (+16ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-16 14:32:08
+#110 | 计划 2026-12-16 15:00:00.000 -> 实际 2026-12-16 15:00:00.016 (+16ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-16 14:32:08
+#111 | 计划 2026-12-16 14:40:00.000 -> 实际 2026-12-16 14:40:00.121 (+121ms) | [USER_DISMISSED] 20-20-20 护眼提醒
+     备注：轻触模式 B 轻弹窗提前关闭并同步停音
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-16 14:32:08
+#112 | 计划 2026-12-16 14:30:00.000 -> 实际 2026-12-16 14:30:00.078 (+78ms) | [DEGRADED] 工作日久坐起身拉伸
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-15 18:34:35
+#113 | 计划 2026-12-16 14:20:00.000 -> 实际 2026-12-16 14:20:00.030 (+30ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-15 18:34:35
+#114 | 计划 2026-12-16 14:00:00.000 -> 实际 2026-12-16 14:00:00.069 (+69ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-15 18:34:35
+#115 | 计划 2026-12-16 14:00:00.000 -> 实际 2026-12-16 14:00:00.069 (+69ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-15 18:34:35
+#116 | 计划 2026-12-16 13:40:00.000 -> 实际 2026-12-16 13:40:00.135 (+135ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-15 18:34:35
+#117 | 计划 2026-12-16 13:00:00.000 -> 实际 2026-12-16 13:00:00.080 (+80ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-15 18:34:35
+#118 | 计划 2026-12-16 13:00:00.000 -> 实际 2026-12-16 13:00:00.080 (+80ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-15 18:34:35
+#119 | 计划 2026-12-16 12:40:00.000 -> 实际 2026-12-16 12:40:00.027 (+27ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-15 18:34:35
+#120 | 计划 2026-12-16 12:30:00.000 -> 实际 2026-12-16 12:30:00.048 (+48ms) | [AUTO_COMPLETED] 工作日久坐起身拉伸
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-15 18:34:35
+#121 | 计划 2026-12-16 12:20:00.000 -> 实际 2026-12-16 12:20:00.083 (+83ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-15 18:34:35
+#122 | 计划 2026-12-16 12:00:00.000 -> 实际 2026-12-16 12:00:00.089 (+89ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-15 18:34:35
+#123 | 计划 2026-12-16 12:00:00.000 -> 实际 2026-12-16 12:00:00.089 (+89ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-15 18:34:35
+#124 | 计划 2026-12-16 11:40:00.000 -> 实际 2026-12-16 11:40:00.018 (+18ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-15 18:34:35
+#125 | 计划 2026-12-16 11:30:00.000 -> 实际 2026-12-16 11:30:00.038 (+38ms) | [DEGRADED] 工作日久坐起身拉伸
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-15 18:34:35
+#126 | 计划 2026-12-16 11:20:00.000 -> 实际 2026-12-16 11:20:00.096 (+96ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-15 18:34:35
+#127 | 计划 2026-12-16 11:00:00.000 -> 实际 2026-12-16 11:00:00.067 (+67ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-15 18:34:35
+#128 | 计划 2026-12-16 11:00:00.000 -> 实际 2026-12-16 11:00:00.067 (+67ms) | [USER_DISMISSED] 20-20-20 护眼提醒
+     备注：轻触模式 B 轻弹窗提前关闭并同步停音
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-15 18:34:35
+#129 | 计划 2026-12-16 10:40:00.000 -> 实际 2026-12-16 10:40:00.083 (+83ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-15 18:34:35
+#130 | 计划 2026-12-16 10:30:00.000 -> 实际 2026-12-16 10:30:00.018 (+18ms) | [AUTO_COMPLETED] 工作日久坐起身拉伸
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-15 18:34:35
+#131 | 计划 2026-12-16 10:20:00.000 -> 实际 2026-12-16 10:20:00.060 (+60ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-15 18:34:35
+#132 | 计划 2026-12-16 10:00:00.000 -> 实际 2026-12-16 10:00:00.128 (+128ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-15 18:34:35
+#133 | 计划 2026-12-16 10:00:00.000 -> 实际 2026-12-16 10:00:00.128 (+128ms) | [USER_DISMISSED] 20-20-20 护眼提醒
+     备注：轻触模式 B 轻弹窗提前关闭并同步停音
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-15 18:34:35
+#134 | 计划 2026-12-16 09:40:00.000 -> 实际 2026-12-16 09:40:00.049 (+49ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：通话/会议中自动降级为仅轻震 + 横幅提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=Vibrator+NotificationManager(InCall) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-15 18:34:35
+#135 | 计划 2026-12-16 09:30:00.000 -> 实际 2026-12-16 09:30:00.016 (+16ms) | [DEGRADED] 工作日久坐起身拉伸
+     备注：通话/会议中自动降级为仅轻震 + 横幅提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=Vibrator+NotificationManager(InCall) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-15 18:34:35
+#136 | 计划 2026-12-16 09:20:00.000 -> 实际 2026-12-16 09:20:00.047 (+47ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：通话/会议中自动降级为仅轻震 + 横幅提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=Vibrator+NotificationManager(InCall) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-15 18:34:35
+#137 | 计划 2026-12-16 09:00:00.000 -> 实际 2026-12-16 09:00:00.077 (+77ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-15 18:34:35
+#138 | 计划 2026-12-16 09:00:00.000 -> 实际 2026-12-16 09:00:00.077 (+77ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-15 18:34:35
+#139 | 计划 2026-12-15 22:20:00.000 -> 实际 2026-12-15 22:20:00.073 (+73ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-15 18:34:35
+#140 | 计划 2026-12-15 22:00:00.000 -> 实际 2026-12-15 22:00:00.101 (+101ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-15 18:34:35
+#141 | 计划 2026-12-15 21:40:00.000 -> 实际 2026-12-15 21:40:00.027 (+27ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-15 18:34:35
+#142 | 计划 2026-12-15 21:20:00.000 -> 实际 2026-12-15 21:20:00.029 (+29ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-15 18:34:35
+#143 | 计划 2026-12-15 21:00:00.000 -> 实际 2026-12-15 21:00:00.147 (+147ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-15 18:34:35
+#144 | 计划 2026-12-15 21:00:00.000 -> 实际 2026-12-15 21:00:00.147 (+147ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-15 18:34:35
+#145 | 计划 2026-12-15 20:40:00.000 -> 实际 2026-12-15 20:40:00.037 (+37ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-15 18:34:35
+#146 | 计划 2026-12-15 20:20:00.000 -> 实际 2026-12-15 20:20:00.085 (+85ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-15 18:34:35
+#147 | 计划 2026-12-15 20:00:00.000 -> 实际 2026-12-15 20:00:00.056 (+56ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-15 18:34:35
+#148 | 计划 2026-12-15 20:00:00.000 -> 实际 2026-12-15 20:00:00.056 (+56ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-15 18:34:35
+#149 | 计划 2026-12-15 19:40:00.000 -> 实际 2026-12-15 19:40:00.035 (+35ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-15 18:34:35
+#150 | 计划 2026-12-15 19:20:00.000 -> 实际 2026-12-15 19:20:00.085 (+85ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-15 18:34:35
+#151 | 计划 2026-12-15 19:00:00.000 -> 实际 2026-12-15 19:00:00.119 (+119ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-15 18:34:35
+#152 | 计划 2026-12-15 19:00:00.000 -> 实际 2026-12-15 19:00:00.119 (+119ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-15 18:34:35
+#153 | 计划 2026-12-15 18:40:00.000 -> 实际 2026-12-15 18:40:00.055 (+55ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-15 18:34:35
+#154 | 计划 2026-12-15 18:30:00.000 -> 实际 2026-12-15 18:30:00.023 (+23ms) | [USER_DISMISSED] 工作日久坐起身拉伸
+     备注：轻触模式 B 轻弹窗提前关闭并同步停音
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#155 | 计划 2026-12-15 18:20:00.000 -> 实际 2026-12-15 18:20:01.160 (+1.16s (1160ms)) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#156 | 计划 2026-12-15 18:00:00.000 -> 实际 2026-12-15 18:00:00.033 (+33ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#157 | 计划 2026-12-15 18:00:00.000 -> 实际 2026-12-15 18:00:00.033 (+33ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#158 | 计划 2026-12-15 17:40:00.000 -> 实际 2026-12-15 17:40:00.114 (+114ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#159 | 计划 2026-12-15 17:30:00.000 -> 实际 2026-12-15 17:30:00.036 (+36ms) | [DEGRADED] 工作日久坐起身拉伸
+     备注：无悬浮窗权限或系统窗口受限，降级为自动消失横幅通知
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(OverlayDegraded) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=关 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#160 | 计划 2026-12-15 17:20:00.000 -> 实际 2026-12-15 17:20:00.085 (+85ms) | [USER_DISMISSED] 20-20-20 护眼提醒
+     备注：轻触模式 B 轻弹窗提前关闭并同步停音
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#161 | 计划 2026-12-15 17:00:00.000 -> 实际 2026-12-15 17:00:00.094 (+94ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#162 | 计划 2026-12-15 17:00:00.000 -> 实际 2026-12-15 17:00:00.094 (+94ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#163 | 计划 2026-12-15 16:40:00.000 -> 实际 2026-12-15 16:40:00.080 (+80ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#164 | 计划 2026-12-15 16:30:00.000 -> 实际 2026-12-15 16:30:00.083 (+83ms) | [AUTO_COMPLETED] 工作日久坐起身拉伸
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#165 | 计划 2026-12-15 16:20:00.000 -> 实际 2026-12-15 16:20:00.066 (+66ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#166 | 计划 2026-12-15 16:00:00.000 -> 实际 2026-12-15 16:00:00.084 (+84ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=关 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#167 | 计划 2026-12-15 16:00:00.000 -> 实际 2026-12-15 16:00:00.084 (+84ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：无悬浮窗权限或系统窗口受限，降级为自动消失横幅通知
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(OverlayDegraded) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=关 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#168 | 计划 2026-12-15 15:40:00.000 -> 实际 2026-12-15 15:40:00.018 (+18ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#169 | 计划 2026-12-15 15:30:00.000 -> 实际 2026-12-15 15:30:00.017 (+17ms) | [DEGRADED] 工作日久坐起身拉伸
+     备注：通话/会议中自动降级为仅轻震 + 横幅提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=Vibrator+NotificationManager(InCall) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#170 | 计划 2026-12-15 15:20:00.000 -> 实际 2026-12-15 15:20:00.040 (+40ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：通话/会议中自动降级为仅轻震 + 横幅提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=Vibrator+NotificationManager(InCall) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#171 | 计划 2026-12-15 15:00:00.000 -> 实际 2026-12-15 15:00:00.054 (+54ms) | [DEGRADED] 整点补水提醒
+     备注：通话/会议中自动降级为仅轻震 + 横幅提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=Vibrator+NotificationManager(InCall) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#172 | 计划 2026-12-15 15:00:00.000 -> 实际 2026-12-15 15:00:00.054 (+54ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：通话/会议中自动降级为仅轻震 + 横幅提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=Vibrator+NotificationManager(InCall) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#173 | 计划 2026-12-15 14:40:00.000 -> 实际 2026-12-15 14:40:00.017 (+17ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：通话/会议中自动降级为仅轻震 + 横幅提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=Vibrator+NotificationManager(InCall) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#174 | 计划 2026-12-15 14:30:00.000 -> 实际 2026-12-15 14:30:00.016 (+16ms) | [DEGRADED] 工作日久坐起身拉伸
+     备注：通话/会议中自动降级为仅轻震 + 横幅提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=Vibrator+NotificationManager(InCall) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#175 | 计划 2026-12-15 14:20:00.000 -> 实际 2026-12-15 14:20:00.071 (+71ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：通话/会议中自动降级为仅轻震 + 横幅提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=Vibrator+NotificationManager(InCall) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#176 | 计划 2026-12-15 14:00:00.000 -> 实际 2026-12-15 14:00:00.094 (+94ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#177 | 计划 2026-12-15 14:00:00.000 -> 实际 2026-12-15 14:00:00.094 (+94ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#178 | 计划 2026-12-15 13:40:00.000 -> 实际 2026-12-15 13:40:00.079 (+79ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#179 | 计划 2026-12-15 13:30:00.000 -> 实际 2026-12-15 13:30:00.025 (+25ms) | [DEGRADED] 工作日久坐起身拉伸
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#180 | 计划 2026-12-15 13:20:00.000 -> 实际 2026-12-15 13:20:00.098 (+98ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#181 | 计划 2026-12-15 13:00:00.000 -> 实际 2026-12-15 13:00:00.062 (+62ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#182 | 计划 2026-12-15 13:00:00.000 -> 实际 2026-12-15 13:00:00.062 (+62ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#183 | 计划 2026-12-15 12:40:00.000 -> 实际 2026-12-15 12:40:00.018 (+18ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#184 | 计划 2026-12-15 12:30:00.000 -> 实际 2026-12-15 12:30:00.068 (+68ms) | [AUTO_COMPLETED] 工作日久坐起身拉伸
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#185 | 计划 2026-12-15 12:20:00.000 -> 实际 2026-12-15 12:20:00.071 (+71ms) | [USER_DISMISSED] 20-20-20 护眼提醒
+     备注：轻触模式 B 轻弹窗提前关闭并同步停音
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#186 | 计划 2026-12-15 12:00:00.000 -> 实际 2026-12-15 12:00:00.052 (+52ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#187 | 计划 2026-12-15 12:00:00.000 -> 实际 2026-12-15 12:00:00.052 (+52ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#188 | 计划 2026-12-15 11:40:00.000 -> 实际 2026-12-15 11:40:00.060 (+60ms) | [USER_DISMISSED] 20-20-20 护眼提醒
+     备注：轻触模式 B 轻弹窗提前关闭并同步停音
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#189 | 计划 2026-12-15 11:30:00.000 -> 实际 2026-12-15 11:30:00.043 (+43ms) | [USER_DISMISSED] 工作日久坐起身拉伸
+     备注：轻触模式 B 轻弹窗提前关闭并同步停音
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#190 | 计划 2026-12-15 11:20:00.000 -> 实际 2026-12-15 11:20:00.042 (+42ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#191 | 计划 2026-12-15 11:00:00.000 -> 实际 2026-12-15 11:00:00.050 (+50ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#192 | 计划 2026-12-15 11:00:00.000 -> 实际 2026-12-15 11:00:00.050 (+50ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#193 | 计划 2026-12-15 10:40:00.000 -> 实际 2026-12-15 10:40:00.042 (+42ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#194 | 计划 2026-12-15 10:30:00.000 -> 实际 2026-12-15 10:30:00.043 (+43ms) | [DEGRADED] 工作日久坐起身拉伸
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#195 | 计划 2026-12-15 10:20:00.000 -> 实际 2026-12-15 10:20:00.034 (+34ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#196 | 计划 2026-12-15 10:00:00.000 -> 实际 2026-12-15 10:00:00.094 (+94ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#197 | 计划 2026-12-15 10:00:00.000 -> 实际 2026-12-15 10:00:00.094 (+94ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#198 | 计划 2026-12-15 09:40:00.000 -> 实际 2026-12-15 09:40:00.022 (+22ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#199 | 计划 2026-12-15 09:30:00.000 -> 实际 2026-12-15 09:30:00.027 (+27ms) | [AUTO_COMPLETED] 工作日久坐起身拉伸
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#200 | 计划 2026-12-15 09:20:00.000 -> 实际 2026-12-15 09:20:00.072 (+72ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#201 | 计划 2026-12-15 09:00:00.000 -> 实际 2026-12-15 09:00:00.081 (+81ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#202 | 计划 2026-12-15 09:00:00.000 -> 实际 2026-12-15 09:00:00.081 (+81ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#203 | 计划 2026-12-14 22:20:00.000 -> 实际 2026-12-14 22:20:00.831 (+831ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#204 | 计划 2026-12-14 22:00:00.000 -> 实际 2026-12-14 22:00:00.064 (+64ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#205 | 计划 2026-12-14 21:40:00.000 -> 实际 2026-12-14 21:40:00.871 (+871ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#206 | 计划 2026-12-14 21:20:00.000 -> 实际 2026-12-14 21:20:00.081 (+81ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#207 | 计划 2026-12-14 21:00:00.000 -> 实际 2026-12-14 21:00:00.037 (+37ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#208 | 计划 2026-12-14 21:00:00.000 -> 实际 2026-12-14 21:00:00.037 (+37ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#209 | 计划 2026-12-14 20:40:00.000 -> 实际 2026-12-14 20:40:00.059 (+59ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#210 | 计划 2026-12-14 20:20:00.000 -> 实际 2026-12-14 20:20:00.064 (+64ms) | [USER_DISMISSED] 20-20-20 护眼提醒
+     备注：轻触模式 B 轻弹窗提前关闭并同步停音
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#211 | 计划 2026-12-14 20:00:00.000 -> 实际 2026-12-14 20:00:00.099 (+99ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#212 | 计划 2026-12-14 20:00:00.000 -> 实际 2026-12-14 20:00:00.099 (+99ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#213 | 计划 2026-12-14 19:40:00.000 -> 实际 2026-12-14 19:40:00.068 (+68ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#214 | 计划 2026-12-14 19:20:00.000 -> 实际 2026-12-14 19:20:00.080 (+80ms) | [USER_DISMISSED] 20-20-20 护眼提醒
+     备注：轻触模式 B 轻弹窗提前关闭并同步停音
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#215 | 计划 2026-12-14 19:00:00.000 -> 实际 2026-12-14 19:00:00.076 (+76ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#216 | 计划 2026-12-14 19:00:00.000 -> 实际 2026-12-14 19:00:00.076 (+76ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#217 | 计划 2026-12-14 18:40:00.000 -> 实际 2026-12-14 18:40:00.058 (+58ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#218 | 计划 2026-12-14 18:30:00.000 -> 实际 2026-12-14 18:30:00.025 (+25ms) | [USER_DISMISSED] 工作日久坐起身拉伸
+     备注：轻触模式 B 轻弹窗提前关闭并同步停音
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#219 | 计划 2026-12-14 18:20:00.000 -> 实际 2026-12-14 18:20:00.078 (+78ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#220 | 计划 2026-12-14 18:00:00.000 -> 实际 2026-12-14 18:00:00.058 (+58ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#221 | 计划 2026-12-14 18:00:00.000 -> 实际 2026-12-14 18:00:00.058 (+58ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#222 | 计划 2026-12-14 17:40:00.000 -> 实际 2026-12-14 17:40:00.124 (+124ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#223 | 计划 2026-12-14 17:30:00.000 -> 实际 2026-12-14 17:30:00.142 (+142ms) | [AUTO_COMPLETED] 工作日久坐起身拉伸
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 17:23:05
+#224 | 计划 2026-12-14 17:20:00.000 -> 实际 2026-12-14 17:20:00.064 (+64ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 16:38:52
+#225 | 计划 2026-12-14 17:00:00.000 -> 实际 2026-12-14 17:00:00.082 (+82ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 16:38:52
+#226 | 计划 2026-12-14 17:00:00.000 -> 实际 2026-12-14 17:00:00.082 (+82ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 16:38:52
+#227 | 计划 2026-12-14 16:40:00.000 -> 实际 2026-12-14 16:40:00.041 (+41ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-14 16:38:52
+#228 | 计划 2026-12-14 16:30:00.000 -> 实际 2026-12-14 16:30:00.084 (+84ms) | [DEGRADED] 工作日久坐起身拉伸
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-13 23:40:15
+#229 | 计划 2026-12-14 16:20:00.000 -> 实际 2026-12-14 16:20:00.079 (+79ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-13 23:40:15
+#230 | 计划 2026-12-14 16:00:00.000 -> 实际 2026-12-14 16:00:00.065 (+65ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-13 23:40:15
+#231 | 计划 2026-12-14 16:00:00.000 -> 实际 2026-12-14 16:00:00.065 (+65ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-13 23:40:15
+#232 | 计划 2026-12-14 15:40:00.000 -> 实际 2026-12-14 15:40:00.076 (+76ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-13 23:40:15
+#233 | 计划 2026-12-14 15:30:00.000 -> 实际 2026-12-14 15:30:00.030 (+30ms) | [DEGRADED] 工作日久坐起身拉伸
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-13 23:40:15
+#234 | 计划 2026-12-14 15:20:00.000 -> 实际 2026-12-14 15:20:00.091 (+91ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-13 23:40:15
+#235 | 计划 2026-12-14 15:00:00.000 -> 实际 2026-12-14 15:00:00.049 (+49ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-13 23:40:15
+#236 | 计划 2026-12-14 15:00:00.000 -> 实际 2026-12-14 15:00:00.049 (+49ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-13 23:40:15
+#237 | 计划 2026-12-14 14:40:00.000 -> 实际 2026-12-14 14:40:00.045 (+45ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-13 23:40:15
+#238 | 计划 2026-12-14 14:30:00.000 -> 实际 2026-12-14 14:30:00.053 (+53ms) | [DEGRADED] 工作日久坐起身拉伸
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-13 23:40:15
+#239 | 计划 2026-12-14 14:20:00.000 -> 实际 2026-12-14 14:20:00.070 (+70ms) | [USER_DISMISSED] 20-20-20 护眼提醒
+     备注：轻触模式 B 轻弹窗提前关闭并同步停音
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-13 23:40:15
+#240 | 计划 2026-12-14 14:00:00.000 -> 实际 2026-12-14 14:00:01.127 (+1.13s (1127ms)) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-13 23:40:15
+#241 | 计划 2026-12-14 14:00:00.000 -> 实际 2026-12-14 14:00:01.127 (+1.13s (1127ms)) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-13 23:40:15
+#242 | 计划 2026-12-14 13:40:00.000 -> 实际 2026-12-14 13:40:00.135 (+135ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-13 23:40:15
+#243 | 计划 2026-12-14 13:00:00.000 -> 实际 2026-12-14 13:00:00.045 (+45ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-13 23:40:15
+#244 | 计划 2026-12-14 13:00:00.000 -> 实际 2026-12-14 13:00:00.045 (+45ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-13 23:40:15
+#245 | 计划 2026-12-14 12:40:00.000 -> 实际 2026-12-14 12:40:01.144 (+1.14s (1144ms)) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-13 23:40:15
+#246 | 计划 2026-12-14 12:30:00.000 -> 实际 2026-12-14 12:30:00.034 (+34ms) | [AUTO_COMPLETED] 工作日久坐起身拉伸
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-13 23:40:15
+#247 | 计划 2026-12-14 12:20:00.000 -> 实际 2026-12-14 12:20:00.079 (+79ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-13 23:40:15
+#248 | 计划 2026-12-14 12:00:00.000 -> 实际 2026-12-14 12:00:00.051 (+51ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-13 23:40:15
+#249 | 计划 2026-12-14 12:00:00.000 -> 实际 2026-12-14 12:00:00.051 (+51ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-13 23:40:15
+#250 | 计划 2026-12-14 11:40:00.000 -> 实际 2026-12-14 11:40:00.019 (+19ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-13 23:40:15
+#251 | 计划 2026-12-14 11:30:00.000 -> 实际 2026-12-14 11:30:00.023 (+23ms) | [AUTO_COMPLETED] 工作日久坐起身拉伸
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-13 23:40:15
+#252 | 计划 2026-12-14 11:20:00.000 -> 实际 2026-12-14 11:20:00.043 (+43ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-13 23:40:15
+#253 | 计划 2026-12-14 11:00:00.000 -> 实际 2026-12-14 11:00:00.026 (+26ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-13 23:40:15
+#254 | 计划 2026-12-14 11:00:00.000 -> 实际 2026-12-14 11:00:00.026 (+26ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-13 23:40:15
+#255 | 计划 2026-12-14 10:40:00.000 -> 实际 2026-12-14 10:40:00.031 (+31ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-13 23:40:15
+#256 | 计划 2026-12-14 10:30:00.000 -> 实际 2026-12-14 10:30:00.051 (+51ms) | [AUTO_COMPLETED] 工作日久坐起身拉伸
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-13 23:40:15
+#257 | 计划 2026-12-14 10:20:00.000 -> 实际 2026-12-14 10:20:00.037 (+37ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-13 23:40:15
+#258 | 计划 2026-12-14 10:00:00.000 -> 实际 2026-12-14 10:00:01.323 (+1.32s (1323ms)) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-13 23:40:15
+#259 | 计划 2026-12-14 10:00:00.000 -> 实际 2026-12-14 10:00:01.323 (+1.32s (1323ms)) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-13 23:40:15
+#260 | 计划 2026-12-14 09:40:00.000 -> 实际 2026-12-14 09:40:01.303 (+1.30s (1303ms)) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-13 23:40:15
+#261 | 计划 2026-12-14 09:30:00.000 -> 实际 2026-12-14 09:30:01.277 (+1.28s (1277ms)) | [DEGRADED] 工作日久坐起身拉伸
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-13 23:40:15
+#262 | 计划 2026-12-14 09:20:00.000 -> 实际 2026-12-14 09:20:00.108 (+108ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：通话/会议中自动降级为仅轻震 + 横幅提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=Vibrator+NotificationManager(InCall) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-13 23:40:15
+#263 | 计划 2026-12-14 09:00:00.000 -> 实际 2026-12-14 09:00:00.043 (+43ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-13 23:40:15
+#264 | 计划 2026-12-14 09:00:00.000 -> 实际 2026-12-14 09:00:00.043 (+43ms) | [USER_DISMISSED] 20-20-20 护眼提醒
+     备注：轻触模式 B 轻弹窗提前关闭并同步停音
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-13 23:40:15
+#265 | 计划 2026-12-12 14:40:00.000 -> 实际 2026-12-12 14:40:00.085 (+85ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-12 00:58:00
+#266 | 计划 2026-12-12 14:20:00.000 -> 实际 2026-12-12 14:20:00.021 (+21ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-12 00:58:00
+#267 | 计划 2026-12-12 14:00:00.000 -> 实际 2026-12-12 14:00:00.025 (+25ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-12 00:58:00
+#268 | 计划 2026-12-12 14:00:00.000 -> 实际 2026-12-12 14:00:00.025 (+25ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-12 00:58:00
+#269 | 计划 2026-12-12 13:40:00.000 -> 实际 2026-12-12 13:40:00.026 (+26ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-12 00:58:00
+#270 | 计划 2026-12-12 13:20:00.000 -> 实际 2026-12-12 13:20:00.079 (+79ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-12 00:58:00
+#271 | 计划 2026-12-12 13:00:00.000 -> 实际 2026-12-12 13:00:00.073 (+73ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-12 00:58:00
+#272 | 计划 2026-12-12 13:00:00.000 -> 实际 2026-12-12 13:00:00.073 (+73ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-12 00:58:00
+#273 | 计划 2026-12-12 12:40:00.000 -> 实际 2026-12-12 12:40:01.366 (+1.37s (1366ms)) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-12 00:58:00
+#274 | 计划 2026-12-12 12:20:00.000 -> 实际 2026-12-12 12:20:00.037 (+37ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-12 00:58:00
+#275 | 计划 2026-12-12 12:00:00.000 -> 实际 2026-12-12 12:00:00.084 (+84ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-12 00:58:00
+#276 | 计划 2026-12-12 12:00:00.000 -> 实际 2026-12-12 12:00:00.084 (+84ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-12 00:58:00
+#277 | 计划 2026-12-12 11:40:00.000 -> 实际 2026-12-12 11:40:00.116 (+116ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：无悬浮窗权限或系统窗口受限，降级为自动消失横幅通知
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(OverlayDegraded) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=关 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-12 00:58:00
+#278 | 计划 2026-12-12 11:20:00.000 -> 实际 2026-12-12 11:20:00.033 (+33ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-12 00:58:00
+#279 | 计划 2026-12-12 11:00:00.000 -> 实际 2026-12-12 11:00:00.019 (+19ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-12 00:58:00
+#280 | 计划 2026-12-12 11:00:00.000 -> 实际 2026-12-12 11:00:00.019 (+19ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-12 00:58:00
+#281 | 计划 2026-12-12 10:40:00.000 -> 实际 2026-12-12 10:40:00.023 (+23ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-12 00:58:00
+#282 | 计划 2026-12-12 10:20:00.000 -> 实际 2026-12-12 10:20:00.020 (+20ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-12 00:58:00
+#283 | 计划 2026-12-12 10:00:00.000 -> 实际 2026-12-12 10:00:00.024 (+24ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-12 00:58:00
+#284 | 计划 2026-12-12 10:00:00.000 -> 实际 2026-12-12 10:00:00.024 (+24ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-12 00:58:00
+#285 | 计划 2026-12-12 09:40:00.000 -> 实际 2026-12-12 09:40:00.111 (+111ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-12 00:58:00
+#286 | 计划 2026-12-12 09:20:00.000 -> 实际 2026-12-12 09:20:00.016 (+16ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-12 00:58:00
+#287 | 计划 2026-12-12 09:00:00.000 -> 实际 2026-12-12 09:00:00.479 (+479ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-12 00:58:00
+#288 | 计划 2026-12-12 09:00:00.000 -> 实际 2026-12-12 09:00:00.479 (+479ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-12 00:58:00
+#289 | 计划 2026-12-11 22:20:00.000 -> 实际 2026-12-11 22:20:00.052 (+52ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-10 20:58:32
+#290 | 计划 2026-12-11 22:00:00.000 -> 实际 2026-12-11 22:00:00.023 (+23ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-10 20:58:32
+#291 | 计划 2026-12-11 21:40:00.000 -> 实际 2026-12-11 21:40:00.841 (+841ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-10 20:58:32
+#292 | 计划 2026-12-11 21:20:00.000 -> 实际 2026-12-11 21:20:00.026 (+26ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-10 20:58:32
+#293 | 计划 2026-12-11 21:00:00.000 -> 实际 2026-12-11 21:00:00.043 (+43ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-10 20:58:32
+#294 | 计划 2026-12-11 21:00:00.000 -> 实际 2026-12-11 21:00:00.043 (+43ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-10 20:58:32
+#295 | 计划 2026-12-11 20:40:00.000 -> 实际 2026-12-11 20:40:00.026 (+26ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-10 20:58:32
+#296 | 计划 2026-12-11 20:20:00.000 -> 实际 2026-12-11 20:20:00.017 (+17ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-10 20:58:32
+#297 | 计划 2026-12-11 20:00:00.000 -> 实际 2026-12-11 20:00:00.029 (+29ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-10 20:58:32
+#298 | 计划 2026-12-11 20:00:00.000 -> 实际 2026-12-11 20:00:00.029 (+29ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-10 20:58:32
+#299 | 计划 2026-12-11 19:40:00.000 -> 实际 2026-12-11 19:40:00.027 (+27ms) | [USER_DISMISSED] 20-20-20 护眼提醒
+     备注：轻触模式 B 轻弹窗提前关闭并同步停音
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-10 20:58:32
+#300 | 计划 2026-12-11 19:20:00.000 -> 实际 2026-12-11 19:20:00.051 (+51ms) | [USER_DISMISSED] 20-20-20 护眼提醒
+     备注：轻触模式 B 轻弹窗提前关闭并同步停音
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-10 20:58:32
+#301 | 计划 2026-12-11 19:00:00.000 -> 实际 2026-12-11 19:00:00.079 (+79ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-10 20:58:32
+#302 | 计划 2026-12-11 19:00:00.000 -> 实际 2026-12-11 19:00:00.079 (+79ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-10 20:58:32
+#303 | 计划 2026-12-11 18:40:00.000 -> 实际 2026-12-11 18:40:00.954 (+954ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-10 20:58:32
+#304 | 计划 2026-12-11 18:30:00.000 -> 实际 2026-12-11 18:30:00.014 (+14ms) | [AUTO_COMPLETED] 工作日久坐起身拉伸
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-10 20:58:32
+#305 | 计划 2026-12-11 18:20:00.000 -> 实际 2026-12-11 18:20:00.064 (+64ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-10 20:58:32
+#306 | 计划 2026-12-11 18:00:00.000 -> 实际 2026-12-11 18:00:00.057 (+57ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-10 20:58:32
+#307 | 计划 2026-12-11 18:00:00.000 -> 实际 2026-12-11 18:00:00.057 (+57ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-10 20:58:32
+#308 | 计划 2026-12-11 17:40:00.000 -> 实际 2026-12-11 17:40:00.027 (+27ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-10 20:58:32
+#309 | 计划 2026-12-11 17:30:00.000 -> 实际 2026-12-11 17:30:00.028 (+28ms) | [AUTO_COMPLETED] 工作日久坐起身拉伸
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-10 20:58:32
+#310 | 计划 2026-12-11 17:20:00.000 -> 实际 2026-12-11 17:20:00.035 (+35ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-10 20:58:32
+#311 | 计划 2026-12-11 17:00:00.000 -> 实际 2026-12-11 17:00:00.072 (+72ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-10 20:58:32
+#312 | 计划 2026-12-11 17:00:00.000 -> 实际 2026-12-11 17:00:00.072 (+72ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-10 20:58:32
+#313 | 计划 2026-12-11 16:40:00.000 -> 实际 2026-12-11 16:40:00.040 (+40ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-10 20:58:32
+#314 | 计划 2026-12-11 16:30:00.000 -> 实际 2026-12-11 16:30:00.029 (+29ms) | [AUTO_COMPLETED] 工作日久坐起身拉伸
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-10 20:58:32
+#315 | 计划 2026-12-11 16:20:00.000 -> 实际 2026-12-11 16:20:00.034 (+34ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-10 20:58:32
+#316 | 计划 2026-12-11 16:00:00.000 -> 实际 2026-12-11 16:00:00.081 (+81ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-10 20:58:32
+#317 | 计划 2026-12-11 16:00:00.000 -> 实际 2026-12-11 16:00:00.081 (+81ms) | [USER_DISMISSED] 20-20-20 护眼提醒
+     备注：轻触模式 B 轻弹窗提前关闭并同步停音
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-10 20:58:32
+#318 | 计划 2026-12-11 15:40:00.000 -> 实际 2026-12-11 15:40:01.023 (+1.02s (1023ms)) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-10 20:58:32
+#319 | 计划 2026-12-11 15:30:00.000 -> 实际 2026-12-11 15:30:00.122 (+122ms) | [USER_DISMISSED] 工作日久坐起身拉伸
+     备注：轻触模式 B 轻弹窗提前关闭并同步停音
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-10 20:58:32
+#320 | 计划 2026-12-11 15:20:00.000 -> 实际 2026-12-11 15:20:00.054 (+54ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-10 20:58:32
+#321 | 计划 2026-12-11 15:00:00.000 -> 实际 2026-12-11 15:00:00.028 (+28ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-10 20:58:32
+#322 | 计划 2026-12-11 15:00:00.000 -> 实际 2026-12-11 15:00:00.028 (+28ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-10 20:58:32
+#323 | 计划 2026-12-11 14:40:00.000 -> 实际 2026-12-11 14:40:00.052 (+52ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-10 20:58:32
+#324 | 计划 2026-12-11 14:30:00.000 -> 实际 2026-12-11 14:30:00.033 (+33ms) | [DEGRADED] 工作日久坐起身拉伸
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-10 20:58:32
+#325 | 计划 2026-12-11 14:20:00.000 -> 实际 2026-12-11 14:20:00.067 (+67ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-10 20:58:32
+#326 | 计划 2026-12-11 14:00:00.000 -> 实际 2026-12-11 14:00:01.118 (+1.12s (1118ms)) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-10 20:58:32
+#327 | 计划 2026-12-11 14:00:00.000 -> 实际 2026-12-11 14:00:01.118 (+1.12s (1118ms)) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-10 20:58:32
+#328 | 计划 2026-12-11 13:40:00.000 -> 实际 2026-12-11 13:40:00.043 (+43ms) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-10 20:58:32
+#329 | 计划 2026-12-11 13:30:00.000 -> 实际 2026-12-11 13:30:00.103 (+103ms) | [DEGRADED] 工作日久坐起身拉伸
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-10 20:58:32
+#330 | 计划 2026-12-11 13:20:00.000 -> 实际 2026-12-11 13:20:01.134 (+1.13s (1134ms)) | [DEGRADED] 20-20-20 护眼提醒
+     备注：锁屏/息屏态不强亮屏，降级为通知提示
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(LockscreenDegraded) | 调度=闹钟级 | 屏幕=息屏 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-10 20:58:32
+#331 | 计划 2026-12-11 13:00:00.000 -> 实际 2026-12-11 13:00:00.042 (+42ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-10 20:58:32
+#332 | 计划 2026-12-11 13:00:00.000 -> 实际 2026-12-11 13:00:00.042 (+42ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-10 20:58:32
+#333 | 计划 2026-12-11 12:40:00.000 -> 实际 2026-12-11 12:40:00.026 (+26ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-10 20:58:32
+#334 | 计划 2026-12-11 12:30:00.000 -> 实际 2026-12-11 12:30:00.026 (+26ms) | [USER_DISMISSED] 工作日久坐起身拉伸
+     备注：轻触模式 B 轻弹窗提前关闭并同步停音
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-10 20:58:32
+#335 | 计划 2026-12-11 12:20:00.000 -> 实际 2026-12-11 12:20:00.110 (+110ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-10 20:58:32
+#336 | 计划 2026-12-11 12:00:00.000 -> 实际 2026-12-11 12:00:00.028 (+28ms) | [AUTO_COMPLETED] 整点补水提醒
+     备注：模式 A 提醒完成
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=NotificationManager.notify(Banner) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-10 20:58:32
+#337 | 计划 2026-12-11 12:00:00.000 -> 实际 2026-12-11 12:00:00.028 (+28ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-10 20:58:32
+#338 | 计划 2026-12-11 11:40:00.000 -> 实际 2026-12-11 11:40:00.032 (+32ms) | [AUTO_COMPLETED] 20-20-20 护眼提醒
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-10 20:58:32
+#339 | 计划 2026-12-11 11:30:00.000 -> 实际 2026-12-11 11:30:00.056 (+56ms) | [AUTO_COMPLETED] 工作日久坐起身拉伸
+     备注：模式 B 原生轻弹窗自动淡出
+     现场：路径=热分发(InProcess) | 唤醒API=AlarmManager.setAlarmClock | 槽位=#0(主槽) | 呈递API=WindowManager.addView(NativeOverlay) | 调度=闹钟级 | 屏幕=亮屏解锁 | 通知=开(高优横幅) | 闹钟=开 | 电池无限制=关 | 后台受限=否 | 待机档=ACTIVE | 悬浮窗=开 | 全屏=开 | 开关[守护=开,免打扰=开] | 省电=关 | Doze=否 | 上次退出=OTHER(系统清理)@12-10 20:58:32
