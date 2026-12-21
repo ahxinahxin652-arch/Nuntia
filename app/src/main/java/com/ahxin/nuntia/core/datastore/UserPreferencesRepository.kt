@@ -44,6 +44,8 @@ class UserPreferencesRepository(private val context: Context) {
         val VOLUME_KEY_ACTION = stringPreferencesKey("volume_key_action")
         val CALL_CONFLICT_POLICY = stringPreferencesKey("call_conflict_policy")
         val ALLOW_FULLSCREEN_WHEN_UNLOCKED = booleanPreferencesKey("allow_fullscreen_when_unlocked")
+        val AUTO_START_VERIFIED = booleanPreferencesKey("auto_start_verified")
+        val BACKGROUND_POPUP_VERIFIED = booleanPreferencesKey("background_popup_verified")
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.nuntiaDataStore.data.map { prefs ->
@@ -71,7 +73,9 @@ class UserPreferencesRepository(private val context: Context) {
             callConflictPolicy = prefs[Keys.CALL_CONFLICT_POLICY]?.let {
                 runCatching { CallConflictPolicy.valueOf(it) }.getOrNull()
             } ?: CallConflictPolicy.VIBRATE_ONLY,
-            allowFullscreenWhenUnlocked = prefs[Keys.ALLOW_FULLSCREEN_WHEN_UNLOCKED] ?: false
+            allowFullscreenWhenUnlocked = prefs[Keys.ALLOW_FULLSCREEN_WHEN_UNLOCKED] ?: false,
+            autoStartVerified = prefs[Keys.AUTO_START_VERIFIED] ?: false,
+            backgroundPopupVerified = prefs[Keys.BACKGROUND_POPUP_VERIFIED] ?: false
         )
     }
 
@@ -133,6 +137,14 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun setAllowFullscreenWhenUnlocked(allow: Boolean) {
         context.nuntiaDataStore.edit { it[Keys.ALLOW_FULLSCREEN_WHEN_UNLOCKED] = allow }
+    }
+
+    suspend fun setAutoStartVerified(verified: Boolean) {
+        context.nuntiaDataStore.edit { it[Keys.AUTO_START_VERIFIED] = verified }
+    }
+
+    suspend fun setBackgroundPopupVerified(verified: Boolean) {
+        context.nuntiaDataStore.edit { it[Keys.BACKGROUND_POPUP_VERIFIED] = verified }
     }
 
     suspend fun applyRestoredPreferences(prefs: UserPreferences) {

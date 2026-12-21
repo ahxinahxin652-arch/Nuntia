@@ -16,16 +16,30 @@ import com.ahxin.nuntia.core.rom.RomStrategyProvider
 import com.ahxin.nuntia.core.rom.RomType
 
 /**
- * 第 6 项「后台弹出界面」权限状态。
+ * 「后台弹出界面」权限状态。
  *
- * @description 区分标准系统可实测状态（已就绪/未开启）与国产定制 ROM 私有开关（系统无公开查询接口，诚实标注为手动核查，绝不伪造状态）。
+ * @description 区分标准系统可实测状态（已就绪/未开启）与国产定制 ROM 私有开关（系统无公开查询接口，支持用户手动核验确认，绝不伪造系统检测结果）。
  * @author Ahxin
  * @date 2026-11-27
  */
 enum class BackgroundPopupStatus {
     GRANTED,
     MISSING,
-    MANUAL_CHECK
+    MANUAL_CHECK,
+    VERIFIED
+}
+
+/**
+ * 「允许应用自启动」厂商私有权限核验状态。
+ *
+ * @description Android 无公开 API 查询厂商自启动开关：原生系统标记为无需配置，国产定制 ROM 诚实区分「未核验」与「用户已手动确认」。
+ * @author Ahxin
+ * @date 2026-12-21
+ */
+enum class AutoStartStatus {
+    NOT_REQUIRED,
+    UNVERIFIED,
+    VERIFIED
 }
 
 data class PermissionHealthStatus(
@@ -38,28 +52,54 @@ data class PermissionHealthStatus(
         BackgroundPopupStatus.GRANTED
     } else {
         BackgroundPopupStatus.MISSING
-    }
+    },
+    val autoStartStatus: AutoStartStatus = AutoStartStatus.NOT_REQUIRED,
+    val isOemCustomized: Boolean = false
 ) {
-    val totalCount: Int = 6
+    private val isBgPopupManual: Boolean
+        get() = backgroundPopupStatus == BackgroundPopupStatus.MANUAL_CHECK ||
+            backgroundPopupStatus == BackgroundPopupStatus.VERIFIED
 
-    val verifiableTotalCount: Int
-        get() = if (backgroundPopupStatus == BackgroundPopupStatus.MANUAL_CHECK) 5 else 6
+    val systemTotalCount: Int
+        get() = if (isBgPopupManual) 5 else 6
 
-    val readyCount: Int
+    val systemReadyCount: Int
         get() = listOf(
             notificationsGranted,
             exactAlarmGranted,
             overlayGranted,
             fullScreenIntentGranted,
-            batteryUnrestricted,
-            backgroundPopupStatus == BackgroundPopupStatus.GRANTED
-        ).count { it }
+            batteryUnrestricted
+        ).count { it } + if (!isBgPopupManual && backgroundPopupStatus == BackgroundPopupStatus.GRANTED) 1 else 0
+
+    val manualTotalCount: Int
+        get() = (if (autoStartStatus != AutoStartStatus.NOT_REQUIRED) 1 else 0) +
+            (if (isBgPopupManual) 1 else 0)
+
+    val manualVerifiedCount: Int
+        get() = (if (autoStartStatus == AutoStartStatus.VERIFIED) 1 else 0) +
+            (if (backgroundPopupStatus == BackgroundPopupStatus.VERIFIED) 1 else 0)
+
+    val totalCount: Int
+        get() = systemTotalCount + manualTotalCount
+
+    val verifiableTotalCount: Int
+        get() = systemTotalCount
+
+    val readyCount: Int
+        get() = systemReadyCount + manualVerifiedCount
 
     val missingVerifiableCount: Int
-        get() = (verifiableTotalCount - readyCount).coerceAtLeast(0)
+        get() = (systemTotalCount - systemReadyCount).coerceAtLeast(0)
+
+    val missingCount: Int
+        get() = (totalCount - readyCount).coerceAtLeast(0)
+
+    val needsAutoStartAttention: Boolean
+        get() = autoStartStatus == AutoStartStatus.UNVERIFIED
 
     val isAllReady: Boolean
-        get() = missingVerifiableCount == 0
+        get() = readyCount == totalCount
 }
 
 /**
@@ -71,7 +111,11 @@ data class PermissionHealthStatus(
  */
 object PermissionChecker {
 
-    fun check(context: Context): PermissionHealthStatus {
+    fun check(
+        context: Context,
+        autoStartVerified: Boolean = false,
+        backgroundPopupVerified: Boolean = false
+    ): PermissionHealthStatus {
         val notificationsOk = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
                 PackageManager.PERMISSION_GRANTED
@@ -100,9 +144,16 @@ object PermissionChecker {
 
         val strategy = RomStrategyProvider.current()
         val bgPopupStatus = when {
-            strategy.needsBackgroundPopupPermissionHint -> BackgroundPopupStatus.MANUAL_CHECK
+            strategy.needsBackgroundPopupPermissionHint -> {
+                if (backgroundPopupVerified) BackgroundPopupStatus.VERIFIED else BackgroundPopupStatus.MANUAL_CHECK
+            }
             overlayOk -> BackgroundPopupStatus.GRANTED
             else -> BackgroundPopupStatus.MISSING
+        }
+        val autoStartStatus = when {
+            !strategy.isOemCustomized -> AutoStartStatus.NOT_REQUIRED
+            autoStartVerified -> AutoStartStatus.VERIFIED
+            else -> AutoStartStatus.UNVERIFIED
         }
 
         return PermissionHealthStatus(
@@ -111,7 +162,9 @@ object PermissionChecker {
             overlayGranted = overlayOk,
             fullScreenIntentGranted = fullScreenOk,
             batteryUnrestricted = batteryOk,
-            backgroundPopupStatus = bgPopupStatus
+            backgroundPopupStatus = bgPopupStatus,
+            autoStartStatus = autoStartStatus,
+            isOemCustomized = strategy.isOemCustomized
         )
     }
 

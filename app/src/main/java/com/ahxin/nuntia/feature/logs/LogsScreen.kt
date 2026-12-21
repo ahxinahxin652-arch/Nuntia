@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -26,15 +27,11 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -43,8 +40,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -67,6 +62,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ahxin.nuntia.core.database.ReminderLogEntity
 import com.ahxin.nuntia.core.database.ReminderLogResult
 import com.ahxin.nuntia.core.diagnostics.TriggerEnvSnapshot
+import com.ahxin.nuntia.ui.components.NuntiaSubTopBar
 import com.ahxin.nuntia.ui.theme.StatusError
 import com.ahxin.nuntia.ui.theme.StatusSuccess
 import com.ahxin.nuntia.ui.theme.StatusWarning
@@ -130,18 +126,14 @@ fun LogsScreen(
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0.dp),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
-                ),
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "返回设置")
-                    }
-                },
-                title = { Text("触发日志与延迟诊断", style = MaterialTheme.typography.titleMedium) },
+            NuntiaSubTopBar(
+                onBack = onBack,
+                title = "触发日志与延迟诊断",
+                backContentDescription = "返回设置",
+                isScrolled = listState.canScrollBackward,
                 actions = {
                     TextButton(onClick = { showExportSheet = true }) {
                         Text("导出")

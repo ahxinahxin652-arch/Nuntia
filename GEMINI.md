@@ -10,3 +10,4 @@
 3. **倒序登记版本历史**：在 `.docs/version_lists.md` 顶部追加本次版本的修改/新增/修复记录（高版本在上，低版本在下）。
 4. **中文类注释**：新增或重构的关键类须保留规范中文 KDoc（含 `@description`、`@author Ahxin`、`@date YYYY-MM-DD`）。
 5. **构建、测试与签名验证门禁**：交付前确认 `testDebugUnitTest`、`assembleDebug`、`assembleRelease` 零错误零警告通过，并确认产出已签名 `app-release.apk` 通过 `apksigner verify` 与 `aapt2 dump badging` 校验（严禁交付未签名 APK 引发 `packageInfo is null`）。
+6. **自动执行两段式 Git 提交**：完成构建与签名校验后，先提交本次所有修改的代码与文档（commit message 描述修改内容，排除 `app/build.gradle.kts`），再单独提交 `app/build.gradle.kts`（commit message 严格为当前版本号，如 `v1.4.5`）。

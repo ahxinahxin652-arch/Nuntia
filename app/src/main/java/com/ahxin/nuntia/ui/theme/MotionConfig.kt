@@ -19,9 +19,9 @@ import androidx.compose.runtime.staticCompositionLocalOf
  * @date 2026-11-24
  */
 enum class AnimationLevel(val displayName: String, val description: String) {
-    STANDARD("流畅标准", "无重影快切 Tab + 丝滑二级页侧滑（推荐）"),
-    FAST("极速轻快", "更短过渡时长，响应更跟手"),
-    NONE("关闭动画", "零延迟瞬切，最省电且无晕动干扰")
+    STANDARD("流畅", "无重影快切 Tab + 丝滑二级页侧滑"),
+    FAST("极速", "更短过渡时长，响应更跟手"),
+    NONE("关闭", "零延迟瞬切")
 }
 
 /**

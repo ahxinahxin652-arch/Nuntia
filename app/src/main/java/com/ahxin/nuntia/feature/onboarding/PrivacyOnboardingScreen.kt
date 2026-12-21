@@ -62,7 +62,7 @@ fun PrivacyOnboardingScreen(
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "离线精准定时提醒与个人节律管理",
+                text = "本地离线定时提醒",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -82,17 +82,17 @@ fun PrivacyOnboardingScreen(
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
-                text = "• 100% 本地离线存储：您的定时任务、自定义音频与触发日志仅保存于本机，不上传任何服务器。",
+                text = "• 数据仅存本地，绝不上传服务器",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                text = "• 最小化按需申请权限：通知、精确闹钟、悬浮窗与全屏提醒仅在启用对应功能时引导授权，绝不提前索权。",
+                text = "• 权限仅在使用对应功能时申请",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                text = "• 透明可控：您可随时在「设置」中导出 JSON 备份或清空本地日志。",
+                text = "• 支持随时导出备份或清空记录",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

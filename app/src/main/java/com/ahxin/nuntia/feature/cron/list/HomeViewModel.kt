@@ -40,6 +40,8 @@ data class HomeUiState(
     val activeCount: Int = 0,
     val earliestCountdown: String? = null,
     val globalPauseUntil: Long? = null,
+    val autoStartVerified: Boolean = false,
+    val backgroundPopupVerified: Boolean = false,
     val nowMillis: Long = System.currentTimeMillis()
 ) {
     val isGlobalPaused: Boolean
@@ -134,6 +136,8 @@ class HomeViewModel(
                 )
             },
             globalPauseUntil = prefs.globalPauseUntil,
+            autoStartVerified = prefs.autoStartVerified,
+            backgroundPopupVerified = prefs.backgroundPopupVerified,
             nowMillis = now
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())

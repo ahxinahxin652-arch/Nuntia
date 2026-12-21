@@ -27,9 +27,24 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
+ * 面向用户的三档直观提醒形态枚举。
+ *
+ * @description 将底层耦合的「重复方式（有限/无限）」与「界面形态（模式 A/B/C）」收敛为直观场景档位，点击即切换对应配置项。
+ * @author Ahxin
+ * @date 2026-12-21
+ */
+enum class ReminderStylePreset(
+    val title: String
+) {
+    LIGHT_BANNER("轻提示"),
+    TRANSIENT_POPUP("轻弹窗"),
+    STRONG_ALARM("强闹钟")
+}
+
+/**
  * 任务新建与编辑页 UI 状态模型。
  *
- * @description 聚合任务文案、5 位 Cron 校验结果与未来 5 次预览、音频/震动/界面形态合法联动及保存状态。
+ * @description 聚合任务文案、5 位 Cron 校验结果与未来 5 次预览、三档提醒形态联动、音频/震动/界面细节及保存状态。
  * @author Ahxin
  * @date 2026-11-24
  */
@@ -65,6 +80,16 @@ data class TaskEditorUiState(
 ) {
     val canSave: Boolean
         get() = title.isNotBlank() && validation is CronValidationResult.Valid && !isSaving
+
+    val reminderStyle: ReminderStylePreset
+        get() = when {
+            repeatMode == RepeatMode.INFINITE || uiMode == ReminderUiMode.FULLSCREEN_FLASH ->
+                ReminderStylePreset.STRONG_ALARM
+            uiMode == ReminderUiMode.TRANSIENT_OVERLAY ->
+                ReminderStylePreset.TRANSIENT_POPUP
+            else ->
+                ReminderStylePreset.LIGHT_BANNER
+        }
 }
 
 /**
@@ -167,6 +192,67 @@ class TaskEditorViewModel(
         revalidate(preset.cronExpr)
     }
 
+    fun selectReminderStyle(preset: ReminderStylePreset) {
+        _uiState.update { current ->
+            val wasStrong = current.reminderStyle == ReminderStylePreset.STRONG_ALARM
+            when (preset) {
+                ReminderStylePreset.LIGHT_BANNER -> current.copy(
+                    repeatMode = RepeatMode.FINITE,
+                    uiMode = ReminderUiMode.NONE,
+                    repeatCount = if (wasStrong) 1 else current.repeatCount.coerceAtLeast(1),
+                    audioChannel = if (wasStrong && current.audioChannel == AudioChannel.ALARM) {
+                        AudioChannel.NOTIFICATION
+                    } else {
+                        current.audioChannel
+                    },
+                    audioUri = if (wasStrong && current.audioType == AudioType.BUILT_IN && current.audioUri == BuiltInSound.ALARM_BELL.key) {
+                        BuiltInSound.WATER_DROP.key
+                    } else {
+                        current.audioUri
+                    },
+                    vibrationPattern = if (wasStrong && current.vibrationPattern == VibrationPattern.RHYTHM) {
+                        VibrationPattern.SHORT
+                    } else {
+                        current.vibrationPattern
+                    }
+                )
+                ReminderStylePreset.TRANSIENT_POPUP -> current.copy(
+                    repeatMode = RepeatMode.FINITE,
+                    uiMode = ReminderUiMode.TRANSIENT_OVERLAY,
+                    repeatCount = if (wasStrong) 2 else current.repeatCount.coerceAtLeast(1),
+                    audioChannel = if (wasStrong && current.audioChannel == AudioChannel.ALARM) {
+                        AudioChannel.NOTIFICATION
+                    } else {
+                        current.audioChannel
+                    },
+                    audioUri = if (wasStrong && current.audioType == AudioType.BUILT_IN && current.audioUri == BuiltInSound.ALARM_BELL.key) {
+                        BuiltInSound.WATER_DROP.key
+                    } else {
+                        current.audioUri
+                    },
+                    vibrationPattern = if (wasStrong && current.vibrationPattern == VibrationPattern.RHYTHM) {
+                        VibrationPattern.SHORT
+                    } else {
+                        current.vibrationPattern
+                    }
+                )
+                ReminderStylePreset.STRONG_ALARM -> current.copy(
+                    repeatMode = RepeatMode.INFINITE,
+                    uiMode = ReminderUiMode.FULLSCREEN_FLASH,
+                    audioChannel = AudioChannel.ALARM,
+                    audioType = if (current.audioType == AudioType.NONE) AudioType.BUILT_IN else current.audioType,
+                    audioUri = if (current.audioType == AudioType.NONE || (current.audioType == AudioType.BUILT_IN && current.audioUri == BuiltInSound.WATER_DROP.key)) {
+                        BuiltInSound.ALARM_BELL.key
+                    } else {
+                        current.audioUri
+                    },
+                    vibrateEnabled = true,
+                    vibrationPattern = if (!wasStrong) VibrationPattern.RHYTHM else current.vibrationPattern
+                )
+            }
+        }
+    }
+
     fun setRepeatMode(mode: RepeatMode) {
         _uiState.update { current ->
             val nextUi = when (mode) {
@@ -217,6 +303,10 @@ class TaskEditorViewModel(
         _uiState.update { it.copy(snoozeDurationMs = ms) }
     }
 
+    fun setMaxSnoozeCount(count: Int) {
+        _uiState.update { it.copy(maxSnoozeCount = count.coerceIn(0, 5)) }
+    }
+
     fun setBuiltInSound(sound: BuiltInSound) {
         _uiState.update { it.copy(audioType = AudioType.BUILT_IN, audioUri = sound.key) }
         audioEngine.previewSound(AudioType.BUILT_IN, sound.key, _uiState.value.audioChannel, _uiState.value.volumeRatio)
@@ -233,7 +323,7 @@ class TaskEditorViewModel(
                 .onSuccess { relativeName ->
                     _uiState.update { it.copy(audioType = AudioType.CUSTOM_FILE, audioUri = relativeName) }
                     audioEngine.previewSound(AudioType.CUSTOM_FILE, relativeName, _uiState.value.audioChannel, _uiState.value.volumeRatio)
-                    onMessage("已导入本地音频至安全私有目录")
+                    onMessage("已导入本地音频")
                 }
                 .onFailure { err ->
                     onMessage(err.message ?: "音频导入失败")
@@ -282,8 +372,8 @@ class TaskEditorViewModel(
         save { savedId ->
             val exact = alarmRescheduler.scheduleTestTrigger(savedId, delayMs = 5_000L)
             onResult(
-                if (exact) "已保存并排程 5 秒后测试触发，现在可锁屏或切到其他应用观察效果"
-                else "已保存并排程测试（尚未授予精确闹钟权限，可能略有延迟）"
+                if (exact) "已排程 5 秒后测试"
+                else "已排程 5 秒后测试（未开精确闹钟可能略有延迟）"
             )
         }
     }

@@ -12,13 +12,13 @@ import android.content.Intent
  */
 class AospStandardStrategy : RomCompatStrategy {
     override val romType: RomType = RomType.AOSP_STANDARD
-    override val displayName: String = "标准 Android（原生 / Pixel / 三星等）"
+    override val displayName: String = "标准 Android"
     override val isOemCustomized: Boolean = false
     override val cancelBeforeRepostDelayMs: Long = 0L
     override val needsBackgroundPopupPermissionHint: Boolean = false
     override val backgroundPopupPermissionHint: String? = null
     override val keepAliveGuideSteps: String =
-        "标准 Android 系统：\n1. 在系统「应用信息 → 电池」中选择「不受限制」；\n2. 开启精确闹钟与悬浮窗权限即可稳定准点运行。"
+        "1. 应用信息 → 电池 → 选择「不受限制」\n2. 开启精确闹钟与悬浮窗权限"
 }
 
 /**
@@ -30,17 +30,16 @@ class AospStandardStrategy : RomCompatStrategy {
  */
 class XiaomiRomStrategy : RomCompatStrategy {
     override val romType: RomType = RomType.XIAOMI
-    override val displayName: String = "小米 HyperOS / MIUI 适配模式"
+    override val displayName: String = "小米 HyperOS / MIUI"
     override val isOemCustomized: Boolean = true
     override val cancelBeforeRepostDelayMs: Long = 80L
     override val needsBackgroundPopupPermissionHint: Boolean = true
     override val backgroundPopupPermissionHint: String =
         "小米系统除标准悬浮窗外，请务必在「应用信息 → 权限管理」中同时开启「后台弹出界面」与「锁屏显示」，否则切出 App 后轻弹窗可能被拦截。"
     override val keepAliveGuideSteps: String =
-        "小米 HyperOS / MIUI：\n" +
-            "1. 最稳方案：打开「应用信息 → 省电策略」选择「无限制」（Nuntia 待机零轮询，几乎不额外耗电）；\n" +
-            "2. 最小推荐组合（暂不开省电无限制时）：保持「后台常驻守护」开启 + 开启「自启动」+ 最近任务页下拉锁定 Nuntia（注：未开省电无限制仍可能偶发被系统清理）；\n" +
-            "3. 进入「权限管理」开启「悬浮窗」「后台弹出界面」「锁屏显示」，确保轻弹窗正常弹出。"
+        "1. 省电策略设为「无限制」\n" +
+            "2. 权限管理开启「自启动」「悬浮窗」「后台弹出界面」「锁屏显示」\n" +
+            "3. 最近任务页锁定 Nuntia"
 
     override fun buildOemAutoStartIntents(packageName: String): List<Intent> = listOf(
         Intent().setComponent(
@@ -68,13 +67,13 @@ class XiaomiRomStrategy : RomCompatStrategy {
  */
 class HuaweiHonorRomStrategy : RomCompatStrategy {
     override val romType: RomType = RomType.HUAWEI_HONOR
-    override val displayName: String = "华为 HarmonyOS / 荣耀适配模式"
+    override val displayName: String = "华为 HarmonyOS / 荣耀"
     override val isOemCustomized: Boolean = true
     override val cancelBeforeRepostDelayMs: Long = 80L
     override val needsBackgroundPopupPermissionHint: Boolean = false
     override val backgroundPopupPermissionHint: String? = null
     override val keepAliveGuideSteps: String =
-        "华为 HarmonyOS / 荣耀 MagicOS：\n1. 打开「设置 → 应用 → 应用启动管理」找到 Nuntia；\n2. 关闭「自动管理」，手动全部开启「允许自启动」「允许关联启动」「允许后台活动」；\n3. 在通知设置中开启「横幅通知」与「锁屏通知」。"
+        "1. 应用启动管理关闭「自动管理」，全开三项手动开关\n2. 通知管理开启「横幅通知」与「锁屏通知」"
 
     override fun buildOemAutoStartIntents(packageName: String): List<Intent> = listOf(
         Intent().setComponent(
@@ -101,13 +100,13 @@ class HuaweiHonorRomStrategy : RomCompatStrategy {
  */
 class OppoFamilyRomStrategy : RomCompatStrategy {
     override val romType: RomType = RomType.OPPO_FAMILY
-    override val displayName: String = "OPPO / 一加 ColorOS 适配模式"
+    override val displayName: String = "OPPO / 一加 ColorOS"
     override val isOemCustomized: Boolean = true
     override val cancelBeforeRepostDelayMs: Long = 80L
     override val needsBackgroundPopupPermissionHint: Boolean = false
     override val backgroundPopupPermissionHint: String? = null
     override val keepAliveGuideSteps: String =
-        "OPPO / 一加 / realme ColorOS：\n1. 打开「应用管理 → Nuntia → 耗电管理」开启「允许完全后台行为」与「允许应用自启动」；\n2. 在「通知管理」中确保 Nuntia 横幅提醒处于开启状态；\n3. 最近任务页锁定 Nuntia 卡片。"
+        "1. 耗电管理开启「允许完全后台行为」与「允许自启动」\n2. 通知管理开启横幅提醒，最近任务页锁定 Nuntia"
 
     override fun buildOemAutoStartIntents(packageName: String): List<Intent> = listOf(
         Intent().setComponent(
@@ -134,14 +133,14 @@ class OppoFamilyRomStrategy : RomCompatStrategy {
  */
 class VivoFamilyRomStrategy : RomCompatStrategy {
     override val romType: RomType = RomType.VIVO_FAMILY
-    override val displayName: String = "vivo / iQOO OriginOS 适配模式"
+    override val displayName: String = "vivo / iQOO OriginOS"
     override val isOemCustomized: Boolean = true
     override val cancelBeforeRepostDelayMs: Long = 80L
     override val needsBackgroundPopupPermissionHint: Boolean = true
     override val backgroundPopupPermissionHint: String =
         "vivo / iQOO 系统请在「应用管理 → Nuntia → 权限」中同时开启「悬浮窗」「后台弹出界面」与「锁屏显示」，并在电池设置中允许后台高耗电。"
     override val keepAliveGuideSteps: String =
-        "vivo / iQOO OriginOS：\n1. 打开「设置 → 电池 → 后台耗电管理」找到 Nuntia，选择「允许后台高耗电」；\n2. 进入「应用管理 → Nuntia → 权限」开启「自启动」「悬浮窗」「后台弹出界面」「锁屏显示」；\n3. 通知管理中开启顶部悬浮通知权限。"
+        "1. 电池 → 后台耗电管理 → 选择「允许后台高耗电」\n2. 权限管理开启「自启动」「悬浮窗」「后台弹出界面」「锁屏显示」"
 
     override fun buildOemAutoStartIntents(packageName: String): List<Intent> = listOf(
         Intent().setComponent(

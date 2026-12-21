@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -39,6 +41,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -59,6 +62,7 @@ import com.ahxin.nuntia.core.cron.CronTemplates
 import com.ahxin.nuntia.core.database.ReminderUiMode
 import com.ahxin.nuntia.feature.settings.PermissionChecker
 import com.ahxin.nuntia.feature.settings.PermissionHealthStatus
+import com.ahxin.nuntia.ui.components.NuntiaTabTopBar
 import com.ahxin.nuntia.ui.theme.StatusWarning
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
@@ -78,18 +82,60 @@ fun HomeScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val listState = rememberLazyListState()
 
-    var permStatus by remember { mutableStateOf(PermissionChecker.check(context)) }
+    var permRefreshTick by remember { mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        permStatus = PermissionChecker.check(context)
+        permRefreshTick++
+    }
+    val permStatus = remember(permRefreshTick, uiState.autoStartVerified, uiState.backgroundPopupVerified) {
+        PermissionChecker.check(
+            context = context,
+            autoStartVerified = uiState.autoStartVerified,
+            backgroundPopupVerified = uiState.backgroundPopupVerified
+        )
     }
 
     var showPauseSheet by remember { mutableStateOf(false) }
     var actionTask by remember { mutableStateOf<HomeTaskUiModel?>(null) }
 
+    val topBarSubtitle = when {
+        uiState.isLoading -> " "
+        uiState.isGlobalPaused -> {
+            val resumeText = Instant.ofEpochMilli(uiState.globalPauseUntil!!)
+                .atZone(ZoneId.systemDefault())
+                .format(DateTimeFormatter.ofPattern("HH:mm"))
+            "全局已暂停 · $resumeText 自动恢复"
+        }
+        uiState.activeCount == 0 -> "暂无开启中的定时任务"
+        else -> "${uiState.activeCount} 项开启 · 最近 ${uiState.earliestCountdown ?: ""}"
+    }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0.dp),
         snackbarHost = { SnackbarHost(snackbarHostState) },
+        topBar = {
+            NuntiaTabTopBar(
+                title = "任务",
+                subtitle = topBarSubtitle,
+                isScrolled = listState.canScrollBackward,
+                actions = {
+                    IconButton(
+                        onClick = { showPauseSheet = true },
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surface)
+                    ) {
+                        Icon(
+                            imageVector = if (uiState.isGlobalPaused) Icons.Rounded.PlayCircleOutline else Icons.Rounded.PauseCircleOutline,
+                            contentDescription = "全局临时暂停",
+                            tint = if (uiState.isGlobalPaused) StatusWarning else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            )
+        },
         floatingActionButton = {
             FloatingActionButton(
                 onClick = onCreateTask,
@@ -104,58 +150,12 @@ fun HomeScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(bottom = innerPadding.calculateBottomPadding())
+                .padding(innerPadding)
                 .padding(horizontal = 16.dp)
+                .padding(top = 6.dp)
         ) {
-            // Minimalist Large Title Header
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 14.dp, bottom = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column {
-                    Text(
-                        text = "任务",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    val subtitle = when {
-                        uiState.isLoading -> " "
-                        uiState.isGlobalPaused -> {
-                            val resumeText = Instant.ofEpochMilli(uiState.globalPauseUntil!!)
-                                .atZone(ZoneId.systemDefault())
-                                .format(DateTimeFormatter.ofPattern("HH:mm"))
-                            "全局已暂停 · $resumeText 自动恢复"
-                        }
-                        uiState.activeCount == 0 -> "暂无开启中的定时任务"
-                        else -> "${uiState.activeCount} 项开启 · 最近 ${uiState.earliestCountdown ?: ""}"
-                    }
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 2.dp)
-                    )
-                }
-
-                IconButton(
-                    onClick = { showPauseSheet = true },
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surface)
-                ) {
-                    Icon(
-                        imageVector = if (uiState.isGlobalPaused) Icons.Rounded.PlayCircleOutline else Icons.Rounded.PauseCircleOutline,
-                        contentDescription = "全局临时暂停",
-                        tint = if (uiState.isGlobalPaused) StatusWarning else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            // Slim single-line permission banner only if permissions are incomplete
-            if (!permStatus.isAllReady) {
+            // 精简单行权限提示横幅：将全部 7 项核心权限统一计入未完善数量
+            if (permStatus.missingCount > 0) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -168,7 +168,7 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "有 ${permStatus.missingVerifiableCount} 项提醒权限未完善",
+                        text = "有 ${permStatus.missingCount} 项提醒权限未完善",
                         style = MaterialTheme.typography.bodySmall,
                         color = StatusWarning,
                         fontWeight = FontWeight.Medium
@@ -194,7 +194,7 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "全局临时暂停中（零无效唤醒）",
+                        text = "全局已暂停",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
@@ -220,6 +220,7 @@ fun HomeScreen(
                 )
             } else {
                 LazyColumn(
+                    state = listState,
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     contentPadding = PaddingValues(bottom = 88.dp)
                 ) {
@@ -250,11 +251,6 @@ fun HomeScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text("全局临时暂停", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    "暂停期间直接跳过排程，不唤醒 CPU，到期自动恢复。",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
                 listOf(30 to "暂停 30 分钟", 60 to "暂停 1 小时", 120 to "暂停 2 小时").forEach { (mins, label) ->
                     SheetActionRow(label = label) {
                         viewModel.setGlobalPauseMinutes(mins)
@@ -263,10 +259,10 @@ fun HomeScreen(
                     }
                 }
                 if (uiState.isGlobalPaused) {
-                    SheetActionRow(label = "立即恢复全部调度", highlight = true) {
+                    SheetActionRow(label = "立即恢复", highlight = true) {
                         viewModel.setGlobalPauseMinutes(null)
                         showPauseSheet = false
-                        scope.launch { snackbarHostState.showSnackbar("已恢复定时调度") }
+                        scope.launch { snackbarHostState.showSnackbar("已恢复提醒") }
                     }
                 }
             }
@@ -292,17 +288,17 @@ fun HomeScreen(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                SheetActionRow(label = "5 秒后测试触发（可锁屏实测）", highlight = true) {
+                SheetActionRow(label = "5 秒后测试", highlight = true) {
                     val ok = viewModel.triggerFiveSecondTest(selected.entity.id)
                     actionTask = null
                     scope.launch {
                         snackbarHostState.showSnackbar(
-                            if (ok) "已排程 5 秒后测试触发，可锁屏或切后台体验"
-                            else "已排程测试（未授精确闹钟权限可能略有延迟）"
+                            if (ok) "已排程 5 秒后测试"
+                            else "已排程 5 秒后测试（未开精确闹钟可能略有延迟）"
                         )
                     }
                 }
-                SheetActionRow(label = if (selected.entity.skipNext) "取消跳过下一次" else "跳过下一次触发") {
+                SheetActionRow(label = if (selected.entity.skipNext) "取消跳过下一次" else "跳过下一次") {
                     viewModel.toggleSkipNext(selected.entity.id)
                     actionTask = null
                 }
@@ -335,9 +331,9 @@ private fun MinimalTaskCard(
         ReminderUiMode.FULLSCREEN_FLASH -> StatusWarning
     }
     val modeLabel = when (task.uiMode) {
-        ReminderUiMode.NONE -> "静默"
+        ReminderUiMode.NONE -> "轻提示"
         ReminderUiMode.TRANSIENT_OVERLAY -> "轻弹窗"
-        ReminderUiMode.FULLSCREEN_FLASH -> "强提醒"
+        ReminderUiMode.FULLSCREEN_FLASH -> "强闹钟"
     }
 
     Row(
@@ -415,7 +411,7 @@ private fun EmptyTasksCard(
     ) {
         Text("快速开始", style = MaterialTheme.typography.titleMedium)
         Text(
-            "还没有定时提醒，点选下方常用模板即可一键创建，或点击右下角「+」自定义 5 位 Cron。",
+            "点选常用模板，或点击右下角「+」新建。",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -425,7 +421,7 @@ private fun EmptyTasksCard(
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("${preset.title}（${preset.cronExpr}）", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(preset.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

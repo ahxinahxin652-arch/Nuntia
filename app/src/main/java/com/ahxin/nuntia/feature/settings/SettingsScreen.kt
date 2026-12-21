@@ -9,11 +9,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -34,7 +34,6 @@ import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -69,6 +68,8 @@ import com.ahxin.nuntia.core.database.DismissGestureType
 import com.ahxin.nuntia.core.database.VolumeKeyAction
 import com.ahxin.nuntia.core.datastore.UserPreferences
 import com.ahxin.nuntia.core.rom.RomStrategyProvider
+import com.ahxin.nuntia.ui.components.DndSleepDial
+import com.ahxin.nuntia.ui.components.NuntiaTabTopBar
 import com.ahxin.nuntia.ui.components.SettingsGroupCard
 import com.ahxin.nuntia.ui.components.SettingsRowItem
 import com.ahxin.nuntia.ui.components.SettingsSectionTitle
@@ -102,11 +103,19 @@ fun SettingsScreen(
     val prefs = state.preferences
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val scrollState = rememberScrollState()
 
-    var permStatus by remember { mutableStateOf(PermissionChecker.check(context)) }
+    var permRefreshTick by remember { mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        permStatus = PermissionChecker.check(context)
+        permRefreshTick++
         viewModel.refreshAudioStats()
+    }
+    val permStatus = remember(permRefreshTick, prefs.autoStartVerified, prefs.backgroundPopupVerified) {
+        PermissionChecker.check(
+            context = context,
+            autoStartVerified = prefs.autoStartVerified,
+            backgroundPopupVerified = prefs.backgroundPopupVerified
+        )
     }
 
     val romStrategy = remember { RomStrategyProvider.current() }
@@ -136,24 +145,23 @@ fun SettingsScreen(
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(snackbarHostState) }
+        contentWindowInsets = WindowInsets(0.dp),
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        topBar = {
+            NuntiaTabTopBar(
+                title = "设置",
+                isScrolled = scrollState.value > 0
+            )
+        }
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(bottom = innerPadding.calculateBottomPadding())
-                .verticalScroll(rememberScrollState())
+                .padding(innerPadding)
+                .verticalScroll(scrollState)
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 28.dp)
         ) {
-            Spacer(modifier = Modifier.height(14.dp))
-            Text(
-                text = "设置",
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.padding(bottom = 6.dp)
-            )
-
             // Group 1: 外观与记录
             SettingsSectionTitle("外观与记录")
             SettingsGroupCard {
@@ -201,8 +209,8 @@ fun SettingsScreen(
                     icon = Icons.Rounded.SwipeRight,
                     title = "强提醒关闭手势",
                     value = when (prefs.dismissGestureType) {
-                        DismissGestureType.SWIPE_RIGHT -> "水平右滑"
-                        DismissGestureType.LONG_PRESS -> "长按 1.5 秒"
+                        DismissGestureType.SWIPE_RIGHT -> "右滑关闭"
+                        DismissGestureType.LONG_PRESS -> "长按关闭"
                     },
                     onClick = { activeSheet = SettingsSheet.GESTURE }
                 )
@@ -277,7 +285,7 @@ fun SettingsScreen(
                 )
                 SettingsRowItem(
                     icon = Icons.Rounded.Backup,
-                    title = "备份与恢复 (JSON)",
+                    title = "备份与恢复",
                     value = "导出 / 导入",
                     onClick = { activeSheet = SettingsSheet.BACKUP }
                 )
@@ -324,14 +332,7 @@ fun SettingsScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column {
-                                    Text("动态壁纸取色", style = MaterialTheme.typography.bodyMedium)
-                                    Text(
-                                        "Android 12+ 跟随系统壁纸主题色",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
+                                Text("动态壁纸取色", style = MaterialTheme.typography.bodyMedium)
                                 Switch(
                                     checked = prefs.dynamicColor,
                                     onCheckedChange = viewModel::setDynamicColor
@@ -344,7 +345,7 @@ fun SettingsScreen(
                         Text("全局界面动画", style = MaterialTheme.typography.titleMedium)
                         AnimationLevel.entries.forEach { level ->
                             SettingsChoiceTile(
-                                label = "${level.displayName} · ${level.description}",
+                                label = level.displayName,
                                 selected = prefs.animationLevel == level
                             ) {
                                 viewModel.setAnimationLevel(level)
@@ -375,11 +376,11 @@ fun SettingsScreen(
 
                     SettingsSheet.GESTURE -> {
                         Text("强提醒关闭手势", style = MaterialTheme.typography.titleMedium)
-                        SettingsChoiceTile("水平右滑超过 70%（推荐，避开全面屏底部手势）", prefs.dismissGestureType == DismissGestureType.SWIPE_RIGHT) {
+                        SettingsChoiceTile("右滑关闭", prefs.dismissGestureType == DismissGestureType.SWIPE_RIGHT) {
                             viewModel.setDismissGesture(DismissGestureType.SWIPE_RIGHT)
                             activeSheet = null
                         }
-                        SettingsChoiceTile("长按 1.5 秒关闭", prefs.dismissGestureType == DismissGestureType.LONG_PRESS) {
+                        SettingsChoiceTile("长按关闭", prefs.dismissGestureType == DismissGestureType.LONG_PRESS) {
                             viewModel.setDismissGesture(DismissGestureType.LONG_PRESS)
                             activeSheet = null
                         }
@@ -387,35 +388,30 @@ fun SettingsScreen(
 
                     SettingsSheet.CALL_CONFLICT -> {
                         Text("通话与语音会议避让", style = MaterialTheme.typography.titleMedium)
-                        SettingsChoiceTile("仅轻微短震 + 静默通知（推荐）", prefs.callConflictPolicy == CallConflictPolicy.VIBRATE_ONLY) {
+                        SettingsChoiceTile("仅轻震", prefs.callConflictPolicy == CallConflictPolicy.VIBRATE_ONLY) {
                             viewModel.setCallConflictPolicy(CallConflictPolicy.VIBRATE_ONLY)
                             activeSheet = null
                         }
-                        SettingsChoiceTile("静默跳过本次提醒", prefs.callConflictPolicy == CallConflictPolicy.SKIP) {
+                        SettingsChoiceTile("跳过本次", prefs.callConflictPolicy == CallConflictPolicy.SKIP) {
                             viewModel.setCallConflictPolicy(CallConflictPolicy.SKIP)
                             activeSheet = null
                         }
                     }
 
                     SettingsSheet.VOLUME_KEY -> {
-                        Text("响铃时实体音量键行为", style = MaterialTheme.typography.titleMedium)
-                        SettingsChoiceTile("静音当前铃声（保留提醒界面）", prefs.volumeKeyAction == VolumeKeyAction.MUTE_ONLY) {
+                        Text("实体音量键行为", style = MaterialTheme.typography.titleMedium)
+                        SettingsChoiceTile("静音铃声", prefs.volumeKeyAction == VolumeKeyAction.MUTE_ONLY) {
                             viewModel.setVolumeKeyAction(VolumeKeyAction.MUTE_ONLY)
                             activeSheet = null
                         }
-                        SettingsChoiceTile("触发稍后提醒（Snooze）", prefs.volumeKeyAction == VolumeKeyAction.SNOOZE) {
+                        SettingsChoiceTile("稍后提醒", prefs.volumeKeyAction == VolumeKeyAction.SNOOZE) {
                             viewModel.setVolumeKeyAction(VolumeKeyAction.SNOOZE)
                             activeSheet = null
                         }
                     }
 
                     SettingsSheet.BACKUP -> {
-                        Text("离线 JSON 备份与恢复", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            "导出全部定时任务与全局偏好至本地 JSON 文件；导入时按 UUID 自动合并去重并重算闹钟。",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Text("备份与恢复", style = MaterialTheme.typography.titleMedium)
                         Button(
                             onClick = {
                                 activeSheet = null
@@ -423,7 +419,7 @@ fun SettingsScreen(
                             },
                             shape = RoundedCornerShape(16.dp),
                             modifier = Modifier.fillMaxWidth()
-                        ) { Text("导出 JSON 备份文件") }
+                        ) { Text("导出备份文件") }
                         OutlinedButton(
                             onClick = {
                                 activeSheet = null
@@ -431,7 +427,7 @@ fun SettingsScreen(
                             },
                             shape = RoundedCornerShape(16.dp),
                             modifier = Modifier.fillMaxWidth()
-                        ) { Text("从 JSON 文件导入恢复") }
+                        ) { Text("从文件导入恢复") }
                     }
                 }
             }
@@ -443,13 +439,11 @@ fun SettingsScreen(
             onDismissRequest = { showDisableKeepAliveDialog = false },
             title = { Text("确认关闭后台常驻守护？") },
             text = {
-                Text(
-                    "当前为国产定制系统，关闭常驻守护后若未开启「省电无限制」与「允许自启动」，应用退后台时容易被系统清理导致漏提醒。\n\n建议保持开启以维持稳定准点唤醒。"
-                )
+                Text("关闭后台常驻守护后，后台易被系统清理从而导致通知延迟甚至失效")
             },
             confirmButton = {
                 TextButton(onClick = { showDisableKeepAliveDialog = false }) {
-                    Text("保持开启（推荐）")
+                    Text("保持开启")
                 }
             },
             dismissButton = {
@@ -475,7 +469,7 @@ fun SettingsScreen(
             text = {
                 Text(
                     "版本：v${BuildConfig.VERSION_NAME}\n\n" +
-                        "Nuntia 是一款纯本地离线的精准 Cron 定时提醒工具。所有任务、音频与日志均仅存储在您的设备中。"
+                        "纯本地离线的定时提醒工具，数据仅存于本机。"
                 )
             },
             confirmButton = {
@@ -493,16 +487,15 @@ private fun DndCustomRangeSheetContent(
     onSave: (Boolean, Int, Int) -> Unit
 ) {
     var enabled by remember { mutableStateOf(initialEnabled) }
-    var startHour by remember { mutableIntStateOf(initialStartMinute / 60) }
-    var startMin by remember { mutableIntStateOf(initialStartMinute % 60) }
-    var endHour by remember { mutableIntStateOf(initialEndMinute / 60) }
-    var endMin by remember { mutableIntStateOf(initialEndMinute % 60) }
+    var startMinute by remember { mutableIntStateOf(initialStartMinute.coerceIn(0, 1439)) }
+    var endMinute by remember { mutableIntStateOf(initialEndMinute.coerceIn(0, 1439)) }
+    val crossesMidnight = startMinute > endMinute
 
-    val startTotal = startHour * 60 + startMin
-    val endTotal = endHour * 60 + endMin
-    val crossesMidnight = startTotal > endTotal
-
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -511,107 +504,75 @@ private fun DndCustomRangeSheetContent(
             Text("全局睡眠免打扰", style = MaterialTheme.typography.titleMedium)
             Switch(checked = enabled, onCheckedChange = { enabled = it })
         }
-        Text(
-            text = "免打扰时段内排程直接跨过，实现夜间零无效唤醒；仅开启「穿透免打扰」的任务照常响铃。",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
 
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .alpha(if (enabled) 1f else 0.4f),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .alpha(if (enabled) 1f else 0.38f),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            TimeStepperRow(
-                label = "开始时间",
-                hour = startHour,
-                minute = startMin,
+            // 极简无框双列起止时间读数
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = "开始",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = UserPreferences.formatMinuteOfDay(startMinute),
+                        style = MaterialTheme.typography.headlineSmall.copy(fontFamily = FontFamily.Monospace),
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                Text(
+                    text = "—",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = if (crossesMidnight) "次日" else "结束",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = UserPreferences.formatMinuteOfDay(endMinute),
+                        style = MaterialTheme.typography.headlineSmall.copy(fontFamily = FontFamily.Monospace),
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+
+            // 极简 24 小时环形睡眠表盘
+            DndSleepDial(
+                startMinute = startMinute,
+                endMinute = endMinute,
                 enabled = enabled,
-                onHourChange = { startHour = (it + 24) % 24 },
-                onMinuteChange = { startMin = (it + 60) % 60 }
-            )
-            TimeStepperRow(
-                label = if (crossesMidnight) "结束时间（次日）" else "结束时间",
-                hour = endHour,
-                minute = endMin,
-                enabled = enabled,
-                onHourChange = { endHour = (it + 24) % 24 },
-                onMinuteChange = { endMin = (it + 60) % 60 }
+                onRangeChange = { nextStart, nextEnd ->
+                    startMinute = nextStart
+                    endMinute = nextEnd
+                }
             )
         }
 
         Button(
-            onClick = { onSave(enabled, startTotal, endTotal) },
+            onClick = { onSave(enabled, startMinute, endMinute) },
             shape = RoundedCornerShape(16.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(48.dp)
         ) {
-            Text("保存免打扰时段并重算闹钟", fontWeight = FontWeight.SemiBold)
-        }
-    }
-}
-
-@Composable
-private fun TimeStepperRow(
-    label: String,
-    hour: Int,
-    minute: Int,
-    enabled: Boolean,
-    onHourChange: (Int) -> Unit,
-    onMinuteChange: (Int) -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            MiniStepper(
-                valueText = hour.toString().padStart(2, '0'),
-                enabled = enabled,
-                onMinus = { onHourChange(hour - 1) },
-                onPlus = { onHourChange(hour + 1) }
-            )
-            Text(
-                ":",
-                style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace),
-                modifier = Modifier.padding(horizontal = 6.dp)
-            )
-            MiniStepper(
-                valueText = minute.toString().padStart(2, '0'),
-                enabled = enabled,
-                onMinus = { onMinuteChange(minute - 5) },
-                onPlus = { onMinuteChange(minute + 5) }
-            )
-        }
-    }
-}
-
-@Composable
-private fun MiniStepper(
-    valueText: String,
-    enabled: Boolean,
-    onMinus: () -> Unit,
-    onPlus: () -> Unit
-) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onMinus, enabled = enabled, modifier = Modifier.width(30.dp).height(30.dp)) {
-            Text("−", fontWeight = FontWeight.Bold)
-        }
-        Text(
-            text = valueText,
-            style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace),
-            fontWeight = FontWeight.SemiBold
-        )
-        IconButton(onClick = onPlus, enabled = enabled, modifier = Modifier.width(30.dp).height(30.dp)) {
-            Text("+", fontWeight = FontWeight.Bold)
+            Text("保存免打扰时段", fontWeight = FontWeight.SemiBold)
         }
     }
 }

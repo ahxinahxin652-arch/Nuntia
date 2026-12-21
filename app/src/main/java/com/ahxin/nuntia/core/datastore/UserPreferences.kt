@@ -28,7 +28,9 @@ data class UserPreferences(
     val reduceFlashMotion: Boolean = false,
     val volumeKeyAction: VolumeKeyAction = VolumeKeyAction.MUTE_ONLY,
     val callConflictPolicy: CallConflictPolicy = CallConflictPolicy.VIBRATE_ONLY,
-    val allowFullscreenWhenUnlocked: Boolean = false
+    val allowFullscreenWhenUnlocked: Boolean = false,
+    val autoStartVerified: Boolean = false,
+    val backgroundPopupVerified: Boolean = false
 ) {
     fun toScheduleWindowPolicy(nowMillis: Long): ScheduleWindowPolicy {
         val activePause = globalPauseUntil?.takeIf { it > nowMillis }
