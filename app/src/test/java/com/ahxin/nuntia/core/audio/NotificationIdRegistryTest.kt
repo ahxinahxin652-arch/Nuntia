@@ -3,6 +3,7 @@ package com.ahxin.nuntia.core.audio
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NotificationIdRegistryTest {
@@ -28,5 +29,30 @@ class NotificationIdRegistryTest {
         val (prev3, id3) = registry.allocateNextForTask(taskId = 1L)
         assertEquals(id2, prev3)
         assertEquals(10_004, id3)
+    }
+
+    @Test
+    fun `time-based dynamic seed avoids ID collision across process restarts and generates deterministic task tags`() {
+        val t1 = 1_766_000_000_000L
+        val t2After44MinKill = t1 + 44L * 60L * 1_000L
+
+        val seed1 = NotificationIdRegistry.defaultTimeBasedSeed(t1)
+        val seed2 = NotificationIdRegistry.defaultTimeBasedSeed(t2After44MinKill)
+
+        assertTrue(seed1 >= 20_000)
+        assertTrue(seed2 >= 20_000)
+        assertNotEquals(seed1, seed2)
+
+        val preKillRegistry = NotificationIdRegistry(initialSeed = seed1)
+        val (_, preKillNotifId) = preKillRegistry.allocateNextForTask(taskId = 1L)
+
+        val postRestartRegistry = NotificationIdRegistry(initialSeed = seed2)
+        val (_, postRestartNotifId) = postRestartRegistry.allocateNextForTask(taskId = 2L)
+
+        // Restarted process allocating for Task 2 must NEVER collide with Task 1's unread notification ID
+        assertNotEquals(preKillNotifId, postRestartNotifId)
+
+        assertEquals("nuntia_task_1", NotificationIdRegistry.notificationTagForTask(1L))
+        assertEquals("nuntia_task_2", NotificationIdRegistry.notificationTagForTask(2L))
     }
 }

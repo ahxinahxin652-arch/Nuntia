@@ -44,6 +44,32 @@ class AudioVibrationEngine(
         private const val MAX_CUSTOM_FINITE_CLIP_MS = 10_000L
         private const val MAX_FINITE_SESSION_MS = 35_000L
         private const val SOUND_POOL_LOAD_TIMEOUT_MS = 1_500L
+        private const val SHORT_SOUND_TAIL_PAD_MS = 150L
+        private const val SHORT_SOUND_INTER_GAP_PAD_MS = 80L
+        private const val MIN_FINAL_TAIL_WAIT_MS = 500L
+        private const val MIN_INTER_STEP_WAIT_MS = 350L
+
+        /**
+         * 计算 SoundPool 短音效单步播报后的安全等待时长：
+         * - 末次播报必须等待完整音频时长 + 尾音缓冲（如 750ms 风铃等待 900ms），彻底修复原固定 450ms 硬截断尾音问题；
+         * - 多次连播间隔取配置间隔与音频真实时长+缓冲的较大值，防止后一次冲掉前一次尾音。
+         */
+        internal fun computeShortSoundStepDelayMs(
+            clipDurationMs: Long,
+            isLastStep: Boolean,
+            configuredIntervalMs: Long
+        ): Long {
+            val safeDuration = clipDurationMs.coerceAtLeast(100L)
+            return if (isLastStep) {
+                (safeDuration + SHORT_SOUND_TAIL_PAD_MS).coerceAtLeast(MIN_FINAL_TAIL_WAIT_MS)
+            } else {
+                maxOf(
+                    configuredIntervalMs,
+                    safeDuration + SHORT_SOUND_INTER_GAP_PAD_MS,
+                    MIN_INTER_STEP_WAIT_MS
+                )
+            }
+        }
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -222,25 +248,40 @@ class AudioVibrationEngine(
         val count = task.repeatCount.coerceIn(1, 10)
         val builtInSound = if (task.audioType == AudioType.BUILT_IN) BuiltInSound.fromKey(task.audioUri) else null
 
+        var startIndex = 0
         if (shouldPlayAudio && builtInSound != null && builtInSound.isShortSound) {
             val loaded = loadShortSoundPool(resolveBuiltInRawRes(task.audioUri), attrs)
             if (loaded != null) {
                 val (pool, soundId) = loaded
                 activeSoundPool = pool
                 val vol = task.volumeRatio.coerceIn(0.2f, 1.0f)
+                var fallbackToMediaPlayer = false
                 for (i in 0 until count) {
                     if (!scope.isActive) break
+                    val streamId = runCatching { pool.play(soundId, vol, vol, 1, 0, 1.0f) }.getOrDefault(0)
+                    if (streamId == 0) {
+                        // AudioFlinger 分配 SoundPool 流失败时，从当前剩余次数无缝回退至 MediaPlayer 防止无声漏播
+                        startIndex = i
+                        fallbackToMediaPlayer = true
+                        break
+                    }
                     if (task.vibrateEnabled) vibratorCompat.vibrateOnce(task.vibrationPattern)
-                    runCatching { pool.play(soundId, vol, vol, 1, 0, 1.0f) }
                     onEachStep()
-                    delay(if (i < count - 1) task.repeatIntervalMs.coerceAtLeast(350L) else 450L)
+                    val stepDelay = computeShortSoundStepDelayMs(
+                        clipDurationMs = builtInSound.clipDurationMs,
+                        isLastStep = (i == count - 1),
+                        configuredIntervalMs = task.repeatIntervalMs
+                    )
+                    delay(stepDelay)
                 }
                 releaseMediaAndSoundPool()
-                return null
+                if (!fallbackToMediaPlayer) {
+                    return null
+                }
             }
         }
 
-        for (i in 0 until count) {
+        for (i in startIndex until count) {
             if (!scope.isActive) break
             if (task.vibrateEnabled) {
                 vibratorCompat.vibrateOnce(task.vibrationPattern)

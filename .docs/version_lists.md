@@ -4,6 +4,31 @@
 
 ---
 
+## v1.5.0（2026-12-22）· 中迭代
+### 新增（Added）
+- **跨组件零空窗冷启动 WakeLock 交接与 `startForeground` 拒绝安全兜底（`AlarmWakeLockBridge` / `FallbackReminderDeliverer`）**：
+  - `AlarmReceiver` 冷启动拉起前台服务前先获取 15 秒超时过渡 `PARTIAL_WAKE_LOCK`，待 `ReminderForegroundService` 接管自身唤醒锁后无缝释放，消除异步拉起 FGS 期间的系统广播锁释放休眠空窗；
+  - `ReminderForegroundService.startForegroundOnce()` 捕获绑定失败时不再静默继续执行引发 5 秒超时崩溃，而是立即转交 `FallbackReminderDeliverer` 发送有声震动保底横幅、强制续挂 4 槽闹钟并安全退服。
+- **模式 C 强提醒广播级通知栏动作接收器（`ReminderActionReceiver` / `AndroidManifest.xml`）**：
+  - 将模式 C 常驻通知栏「关闭提醒 / 稍后提醒」按钮由 Android 8+ 后台易失效的 `PendingIntent.getService()` 全面升级为 `PendingIntent.getBroadcast()`；点击后第一时间撤除 `1002` 常驻通知彻底杜绝僵尸通知卡死，并支持服务存活热分发与进程重建后的冷态 Snooze 续排。
+- **触发瞬间系统响铃模式与三通道音量百分比诊断快照（`TriggerEnvSnapshot` / `TriggerEnvSnapshotCollector`）**：
+  - 每条触发日志现场快照新增实时采集系统响铃模式（正常/震动/静音）以及闹钟、通知、媒体三路音频流音量百分比（完全向后兼容历史 JSON 快照），在日志详情面板与 `.txt` 诊断报告中直观定位静音或零音量问题。
+
+### 优化（Changed）
+- **跨进程重启防碰撞通知引擎（`NotificationIdRegistry` / `NotificationHelper`）**：
+  - `NotificationIdRegistry` 默认采用 100ms 时间片动态起始种子并绑定恒定任务 Tag（`nuntia_task_<id>`），发送横幅前直接扫描系统 `NotificationManager.activeNotifications` 实测清理同任务跨重启残留旧通知并等待 ROM 防合并延迟，彻底解决进程被清理重启后 ID 归零引发的横幅被吞与跨任务通知覆盖。
+- **模式 B 悬浮窗受限降级横幅留存与窗口异常类名拆分（`OverlayPopupManager` / `ReminderForegroundService`）**：
+  - 升级 `OverlayShowResult` 为密封接口，精确区分无权限/系统安全窗口临时限制（`OverlayDegraded`）与真实窗口挂载异常（`OverlayError:<ExceptionClass>`）；
+  - 降级横幅取消 3 秒自动撤回（`timeoutAfterMs = null`），留存通知栏直至用户查阅或下次触发更新，防止安全密码输入场景下无痕漏看。
+
+### 修复（Fixed）
+- **修复内置短音效（风铃 750ms / 叮咚 650ms）被固定 450ms 提前释放硬截断及 `SoundPool` 流失败无声漏播的问题（`AudioVibrationEngine` / `BuiltInSound`）**：
+  - 为 `BuiltInSound` 标注实测毫秒时长，动态计算末次尾音保护（时长 + 150ms）与连播防重叠间隔；当 `SoundPool.play()` 返回 `0`（流分配失败）时自动按剩余次数无缝回退至 `MediaPlayer` 续播。
+- **修复模式 C 未授予全屏通知权限时单次触发重复写入两条日志的问题（`ReminderForegroundService`）**：
+  - 将无全屏权限及异步音频异常统一收敛至当前执行态降级备注，在最终关闭、稍后提醒或超时结束时合并落库唯一一条日志记录，消除诊断统计重复计数。
+
+---
+
 ## v1.4.6（2026-12-22）· 小迭代
 ### 修复（Fixed）
 - **修复自愈重排误命中差量跳过缓存导致在途逾期闹钟空转 5 分钟漏报的问题（`AlarmScheduler` / `ScheduleSelfHealPolicy` / `AlarmReceiver`）**：

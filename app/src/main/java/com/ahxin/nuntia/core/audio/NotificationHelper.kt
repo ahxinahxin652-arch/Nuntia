@@ -12,6 +12,7 @@ import androidx.core.app.NotificationCompat
 import com.ahxin.nuntia.MainActivity
 import com.ahxin.nuntia.R
 import com.ahxin.nuntia.core.rom.RomCompatStrategy
+import com.ahxin.nuntia.core.scheduler.ReminderActionReceiver
 import com.ahxin.nuntia.core.scheduler.ReminderForegroundService
 import com.ahxin.nuntia.feature.cron.reminder.ReminderAlertActivity
 import kotlinx.coroutines.delay
@@ -213,9 +214,28 @@ class NotificationHelper(
         defaultVibratingAlert: Boolean
     ) {
         ensureChannels()
+        val taskTag = NotificationIdRegistry.notificationTagForTask(taskId)
         val (previousId, freshId) = idRegistry.allocateNextForTask(taskId)
+
+        var cancelledAny = false
+        // 跨进程重启实测清旧：直接扫描系统 NotificationManager 当前活跃通知，精准清除同任务残留旧条
+        runCatching {
+            for (sbn in nm.activeNotifications) {
+                if (sbn.id == NOTIF_ID_FOREGROUND || sbn.id == NOTIF_ID_FULLSCREEN_ALERT) continue
+                if (sbn.tag == taskTag || (previousId != null && sbn.id == previousId)) {
+                    nm.cancel(sbn.tag, sbn.id)
+                    cancelledAny = true
+                }
+            }
+        }
         if (previousId != null) {
-            runCatching { nm.cancel(previousId) }
+            runCatching {
+                nm.cancel(taskTag, previousId)
+                nm.cancel(previousId)
+            }
+            cancelledAny = true
+        }
+        if (cancelledAny) {
             val repostDelay = romStrategy.cancelBeforeRepostDelayMs
             if (repostDelay > 0L) {
                 delay(repostDelay)
@@ -253,7 +273,7 @@ class NotificationHelper(
             builder.setTimeoutAfter(timeoutAfterMs)
         }
 
-        runCatching { nm.notify(freshId, builder.build()) }
+        runCatching { nm.notify(taskTag, freshId, builder.build()) }
     }
 
     fun buildFullscreenAlertNotification(
@@ -274,11 +294,11 @@ class NotificationHelper(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val dismissIntent = PendingIntent.getService(
+        val dismissIntent = PendingIntent.getBroadcast(
             context,
             21,
-            Intent(context, ReminderForegroundService::class.java).apply {
-                action = ReminderForegroundService.ACTION_DISMISS
+            Intent(context, ReminderActionReceiver::class.java).apply {
+                action = ReminderActionReceiver.ACTION_NOTIFICATION_DISMISS
                 putExtra(ReminderForegroundService.EXTRA_TASK_ID, taskId)
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -300,11 +320,11 @@ class NotificationHelper(
             .addAction(0, "关闭提醒", dismissIntent)
 
         if (canSnooze) {
-            val snoozeIntent = PendingIntent.getService(
+            val snoozeIntent = PendingIntent.getBroadcast(
                 context,
                 22,
-                Intent(context, ReminderForegroundService::class.java).apply {
-                    action = ReminderForegroundService.ACTION_SNOOZE
+                Intent(context, ReminderActionReceiver::class.java).apply {
+                    action = ReminderActionReceiver.ACTION_NOTIFICATION_SNOOZE
                     putExtra(ReminderForegroundService.EXTRA_TASK_ID, taskId)
                 },
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE

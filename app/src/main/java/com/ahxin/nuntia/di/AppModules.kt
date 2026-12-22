@@ -20,6 +20,7 @@ import com.ahxin.nuntia.core.rom.RomCompatStrategy
 import com.ahxin.nuntia.core.rom.RomStrategyProvider
 import com.ahxin.nuntia.core.scheduler.AlarmRescheduler
 import com.ahxin.nuntia.core.scheduler.AlarmScheduler
+import com.ahxin.nuntia.core.scheduler.FallbackReminderDeliverer
 import com.ahxin.nuntia.core.scheduler.ReminderAlertStateHolder
 import com.ahxin.nuntia.core.scheduler.ReminderQueueManager
 import com.ahxin.nuntia.feature.cron.editor.TaskEditorViewModel
@@ -78,6 +79,18 @@ val dataModule = module {
 
 val schedulerModule = module {
     single { AlarmScheduler(androidContext(), get(), get(), get(), get()) } bind AlarmRescheduler::class
+    single {
+        FallbackReminderDeliverer(
+            taskDao = get(),
+            prefsRepo = get(),
+            logRepository = get(),
+            notificationHelper = get(),
+            vibratorCompat = get(),
+            callStateDetector = get(),
+            alarmScheduler = get(),
+            clock = get()
+        )
+    }
     single { ReminderQueueManager() }
     single { ReminderAlertStateHolder() }
     single { NotificationIdRegistry() }

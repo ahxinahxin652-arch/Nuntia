@@ -106,6 +106,24 @@ class ReminderForegroundService : Service() {
             return true
         }
 
+        fun dispatchDismissIfAlive(): Boolean {
+            val instance = activeInstance ?: return false
+            instance.requestDismissActiveAlert()
+            return true
+        }
+
+        fun dispatchSnoozeIfAlive(): Boolean {
+            val instance = activeInstance ?: return false
+            instance.requestSnoozeActiveAlert()
+            return true
+        }
+
+        fun dispatchMuteIfAlive(): Boolean {
+            val instance = activeInstance ?: return false
+            instance.requestMuteActiveAudio()
+            return true
+        }
+
         /**
          * 若守护服务已在进程中运行，直接刷新常驻通知文案，不重复调用 startForegroundService。
          */
@@ -143,6 +161,7 @@ class ReminderForegroundService : Service() {
     private val alertStateHolder: ReminderAlertStateHolder by inject()
     private val overlayPopupManager: OverlayPopupManager by inject()
     private val snapshotCollector: TriggerEnvSnapshotCollector by inject()
+    private val fallbackDeliverer: FallbackReminderDeliverer by inject()
     private val clock: NuntiaClock by inject()
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -157,6 +176,8 @@ class ReminderForegroundService : Service() {
     private var activeQueuedItem: QueuedReminder? = null
     @Volatile
     private var activeFullscreenDeliveryApi: String? = null
+    @Volatile
+    private var activeFullscreenDegradedNote: String? = null
 
     @Volatile
     private var foregroundStarted = false
@@ -172,18 +193,26 @@ class ReminderForegroundService : Service() {
         // 仅在首次冷启动时调用 startForeground 绑定稳定单一前台类型，后续一律只用 notify() 更新文本，杜绝后台类型变更异常
         if (!foregroundStarted) {
             val standingNotif = notificationHelper.buildDaemonNotification("正在同步定时任务状态…")
-            startForegroundOnce(standingNotif)
+            if (!startForegroundOnce(standingNotif)) {
+                handleStartForegroundRejected(intent)
+                return START_NOT_STICKY
+            }
         }
 
         when (intent?.action) {
             null -> {
+                AlarmWakeLockBridge.release()
                 serviceScope.launch(Dispatchers.IO) {
                     runCatching { alarmScheduler.rescheduleNext(syncDaemonNotification = false) }
                     settleIfIdle()
                 }
             }
-            ACTION_SYNC_DAEMON -> onColdSyncDaemon()
+            ACTION_SYNC_DAEMON -> {
+                AlarmWakeLockBridge.release()
+                onColdSyncDaemon()
+            }
             ACTION_STOP_DAEMON -> {
+                AlarmWakeLockBridge.release()
                 serviceScope.launch(Dispatchers.IO) {
                     if (queueManager.isIdle()) {
                         releaseWakeLock()
@@ -199,32 +228,79 @@ class ReminderForegroundService : Service() {
                 val dispatchPath = intent.getStringExtra(EXTRA_DISPATCH_PATH) ?: TriggerEnvSnapshot.DISPATCH_COLD
                 val alarmApi = intent.getStringExtra(EXTRA_ALARM_API)
                 val alarmSlotIndex = intent.getIntExtra(EXTRA_ALARM_SLOT_INDEX, -1).takeIf { it >= 0 }
+                // onHotAlarmTrigger 内部同步获取服务自身 WakeLock 后再释放广播交接锁，确保零空窗
                 onHotAlarmTrigger(scheduledAt, testTaskId, dispatchPath, alarmApi, alarmSlotIndex)
+                AlarmWakeLockBridge.release()
             }
             ACTION_DISMISS -> {
-                serviceScope.launch(Dispatchers.IO) {
-                    finishFullscreenAlert(ReminderLogResult.USER_DISMISSED, "用户手动关闭提醒")
-                }
+                AlarmWakeLockBridge.release()
+                requestDismissActiveAlert()
             }
             ACTION_SNOOZE -> {
-                serviceScope.launch(Dispatchers.IO) {
-                    handleSnoozeAction()
-                }
+                AlarmWakeLockBridge.release()
+                requestSnoozeActiveAlert()
             }
             ACTION_MUTE_AUDIO -> {
-                audioEngine.muteAudioOnly()
-                alertStateHolder.markMuted()
+                AlarmWakeLockBridge.release()
+                requestMuteActiveAudio()
             }
             ACTION_OVERLAY_EARLY_DISMISS -> {
+                AlarmWakeLockBridge.release()
                 serviceScope.launch(Dispatchers.Main.immediate) {
                     handleOverlayEarlyDismiss(expectedToken = null)
                 }
             }
             else -> {
+                AlarmWakeLockBridge.release()
                 serviceScope.launch(Dispatchers.IO) { settleIfIdle() }
             }
         }
         return START_STICKY
+    }
+
+    private fun handleStartForegroundRejected(intent: Intent?) {
+        if (intent?.action == ACTION_TRIGGER_DUE) {
+            acquireWakeLock()
+            AlarmWakeLockBridge.release()
+            val scheduledAt = intent.getLongExtra(EXTRA_SCHEDULED_AT, clock.nowMillis())
+            val testTaskId = intent.getLongExtra(EXTRA_TEST_TASK_ID, -1L).takeIf { it > 0L }
+            val alarmApi = intent.getStringExtra(EXTRA_ALARM_API)
+            val alarmSlotIndex = intent.getIntExtra(EXTRA_ALARM_SLOT_INDEX, -1).takeIf { it >= 0 }
+            serviceScope.launch(Dispatchers.IO) {
+                try {
+                    fallbackDeliverer.deliverWhenFgsUnavailable(
+                        scheduledAt = scheduledAt,
+                        testTaskId = testTaskId,
+                        alarmApi = alarmApi,
+                        alarmSlotIndex = alarmSlotIndex,
+                        reasonSummary = "startForegroundRejected"
+                    )
+                } finally {
+                    releaseWakeLock()
+                    stopSelf()
+                }
+            }
+        } else {
+            AlarmWakeLockBridge.release()
+            stopSelf()
+        }
+    }
+
+    private fun requestDismissActiveAlert() {
+        serviceScope.launch(Dispatchers.IO) {
+            finishFullscreenAlert(ReminderLogResult.USER_DISMISSED, "用户手动关闭提醒")
+        }
+    }
+
+    private fun requestSnoozeActiveAlert() {
+        serviceScope.launch(Dispatchers.IO) {
+            handleSnoozeAction()
+        }
+    }
+
+    private fun requestMuteActiveAudio() {
+        audioEngine.muteAudioOnly()
+        alertStateHolder.markMuted()
     }
 
     private fun onColdSyncDaemon() {
@@ -265,16 +341,17 @@ class ReminderForegroundService : Service() {
         }
     }
 
-    private fun startForegroundOnce(notification: Notification) {
+    private fun startForegroundOnce(notification: Notification): Boolean {
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
         } else {
             0
         }
-        runCatching {
+        return runCatching {
             ServiceCompat.startForeground(this, NotificationHelper.NOTIF_ID_FOREGROUND, notification, type)
             foregroundStarted = true
-        }
+            true
+        }.getOrDefault(false)
     }
 
     private fun acquireWakeLock() {
@@ -692,10 +769,10 @@ class ReminderForegroundService : Service() {
         var degradedNote: String? = null
         val deliveryApi: String
         when (showResult) {
-            OverlayShowResult.SHOWN -> {
+            is OverlayShowResult.Shown -> {
                 deliveryApi = TriggerEnvSnapshot.DELIVERY_WINDOW_MANAGER_OVERLAY
             }
-            OverlayShowResult.DEGRADED_LOCKSCREEN -> {
+            is OverlayShowResult.DegradedLockscreen -> {
                 notificationHelper.postReminderBanner(
                     taskId = task.id,
                     title = task.title,
@@ -705,24 +782,33 @@ class ReminderForegroundService : Service() {
                 degradedNote = "锁屏/息屏态不强亮屏，降级为通知提示"
                 deliveryApi = TriggerEnvSnapshot.DELIVERY_NOTIFICATION_LOCKSCREEN_DEGRADED
             }
-            OverlayShowResult.DEGRADED_NO_PERMISSION,
-            OverlayShowResult.DEGRADED_ERROR -> {
-                // 无悬浮窗权限或 ROM 窗口受限时，无缝降级为自动消失的顶部横幅通知
+            is OverlayShowResult.DegradedNoPermission -> {
+                // 无悬浮窗权限或被系统安全窗口临时屏蔽时，降级横幅留存状态栏（不 3 秒自动撤回），防止安全输入结束后无痕漏看
                 notificationHelper.postReminderBanner(
                     taskId = task.id,
                     title = task.title,
                     content = task.content,
-                    timeoutAfterMs = task.popupDurationMs
+                    timeoutAfterMs = null
                 )
-                degradedNote = "无悬浮窗权限或系统窗口受限，降级为自动消失横幅通知"
+                degradedNote = "未授予悬浮窗权限或系统安全窗口临时限制，已降级为留存横幅通知"
                 deliveryApi = TriggerEnvSnapshot.DELIVERY_NOTIFICATION_OVERLAY_DEGRADED
+            }
+            is OverlayShowResult.DegradedWindowError -> {
+                notificationHelper.postReminderBanner(
+                    taskId = task.id,
+                    title = task.title,
+                    content = task.content,
+                    timeoutAfterMs = null
+                )
+                degradedNote = "系统悬浮窗挂载异常（${showResult.errorType}），已降级为留存横幅通知"
+                deliveryApi = TriggerEnvSnapshot.deliveryApiForOverlayError(showResult.errorType)
             }
         }
 
         val audioDone = CompletableDeferred<String?>()
         audioEngine.startFinite(task) { err -> audioDone.complete(err) }
 
-        return if (showResult == OverlayShowResult.SHOWN) {
+        return if (showResult is OverlayShowResult.Shown) {
             if (task.popupDismissMode == PopupDismissMode.FIXED_DURATION) {
                 // 使用结构化子协程绑定定时淡出，确保提前轻触取消当前执行时定时器同步销毁，绝不误关下一条轻弹窗
                 val audioError = coroutineScope {
@@ -816,14 +902,20 @@ class ReminderForegroundService : Service() {
             )
         )
 
-        var audioErr: String? = null
-        audioEngine.startInfinite(task) { err -> audioErr = err }
-
+        activeFullscreenDegradedNote = null
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val canFullScreen = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             nm.canUseFullScreenIntent()
         } else {
             true
+        }
+        if (!canFullScreen) {
+            activeFullscreenDegradedNote = "未授予全屏通知权限，已降级为高优通知 + 持续响铃"
+        }
+
+        audioEngine.startInfinite(task) { err ->
+            val current = activeFullscreenDegradedNote
+            activeFullscreenDegradedNote = if (current.isNullOrBlank()) err else "$current；$err"
         }
 
         // 通过独立通知 ID 发送高优 FullScreenIntent 通知，不触碰常驻守护通知类型
@@ -854,18 +946,6 @@ class ReminderForegroundService : Service() {
         }
         activeFullscreenDeliveryApi = modeCDeliveryApi
 
-        if (!canFullScreen && !item.isTestTrigger) {
-            logRepository.recordLog(
-                taskId = task.id,
-                taskTitle = task.title,
-                scheduledAt = item.scheduledAt,
-                triggeredAt = item.triggeredAt,
-                result = ReminderLogResult.DEGRADED,
-                detailNote = audioErr ?: "未授予全屏通知权限，已降级为高优通知 + 持续响铃",
-                envSnapshotJson = attachDeliveryApi(item.envSnapshotJson, modeCDeliveryApi)
-            )
-        }
-
         delay(task.autoStopTimeoutMs)
         finishFullscreenAlert(
             result = ReminderLogResult.TIMEOUT,
@@ -873,6 +953,9 @@ class ReminderForegroundService : Service() {
             expectedToken = executionToken
         )
     }
+
+    private fun mergeModeCDetailNote(primaryNote: String, degradedNote: String?): String =
+        if (degradedNote.isNullOrBlank()) primaryNote else "$primaryNote（$degradedNote）"
 
     private suspend fun finishFullscreenAlert(
         result: ReminderLogResult,
@@ -882,6 +965,7 @@ class ReminderForegroundService : Service() {
         val claimed = queueManager.tryClaimActiveCompletion(expectedToken) ?: return
         val item = claimed.item
         val deliveryApi = activeFullscreenDeliveryApi ?: TriggerEnvSnapshot.DELIVERY_FULLSCREEN_INTENT
+        val degradedNote = activeFullscreenDegradedNote
         if (expectedToken == null) {
             cancelExecutionJobForToken(claimed.token)
         }
@@ -898,7 +982,7 @@ class ReminderForegroundService : Service() {
                     scheduledAt = item.scheduledAt,
                     triggeredAt = item.triggeredAt,
                     result = result,
-                    detailNote = note,
+                    detailNote = mergeModeCDetailNote(note, degradedNote),
                     envSnapshotJson = attachDeliveryApi(item.envSnapshotJson, deliveryApi)
                 )
             }
@@ -911,6 +995,7 @@ class ReminderForegroundService : Service() {
         val item = claimed.item
         val taskSnapshot = activeTaskEntity
         val deliveryApi = activeFullscreenDeliveryApi ?: TriggerEnvSnapshot.DELIVERY_FULLSCREEN_INTENT
+        val degradedNote = activeFullscreenDegradedNote
         cancelExecutionJobForToken(claimed.token)
 
         withContext(NonCancellable) {
@@ -948,7 +1033,7 @@ class ReminderForegroundService : Service() {
                             scheduledAt = item.scheduledAt,
                             triggeredAt = item.triggeredAt,
                             result = ReminderLogResult.SNOOZED,
-                            detailNote = note,
+                            detailNote = mergeModeCDetailNote(note, degradedNote),
                             envSnapshotJson = attachDeliveryApi(item.envSnapshotJson, deliveryApi)
                         )
                     } else {
@@ -959,7 +1044,7 @@ class ReminderForegroundService : Service() {
                             scheduledAt = item.scheduledAt,
                             triggeredAt = item.triggeredAt,
                             result = ReminderLogResult.USER_DISMISSED,
-                            detailNote = "已达稍后提醒次数上限，自动关闭提醒",
+                            detailNote = mergeModeCDetailNote("已达稍后提醒次数上限，自动关闭提醒", degradedNote),
                             envSnapshotJson = attachDeliveryApi(item.envSnapshotJson, deliveryApi)
                         )
                     }
@@ -976,6 +1061,7 @@ class ReminderForegroundService : Service() {
         activeTaskEntity = null
         activeQueuedItem = null
         activeFullscreenDeliveryApi = null
+        activeFullscreenDegradedNote = null
         val nextLease = queueManager.completeClaimedAndPollNext(claimedToken)
         if (nextLease != null) {
             launchQueuedItem(nextLease)
@@ -986,6 +1072,7 @@ class ReminderForegroundService : Service() {
 
     private suspend fun settleIfIdle() {
         if (!queueManager.isIdle()) return
+        activeFullscreenDegradedNote = null
         overlayPopupManager.dismiss(animate = false)
         alertStateHolder.clear()
         audioEngine.stopAll()
@@ -1042,12 +1129,14 @@ class ReminderForegroundService : Service() {
     override fun onDestroy() {
         if (activeInstance === this) activeInstance = null
         foregroundStarted = false
+        activeFullscreenDegradedNote = null
         clearAllExecutionJobs()
         overlayPopupManager.dismiss(animate = false)
         audioEngine.stopAll()
         alertStateHolder.clear()
         queueManager.clear()
         releaseWakeLock()
+        AlarmWakeLockBridge.release()
         serviceScope.cancel()
         super.onDestroy()
     }

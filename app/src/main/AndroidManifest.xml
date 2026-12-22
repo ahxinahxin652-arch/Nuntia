@@ -62,6 +62,10 @@
             android:exported="false" />
 
         <receiver
+            android:name=".core.scheduler.ReminderActionReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".core.scheduler.SystemBootReceiver"
             android:exported="true">
             <intent-filter>

@@ -24,11 +24,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
 
-enum class OverlayShowResult {
-    SHOWN,
-    DEGRADED_LOCKSCREEN,
-    DEGRADED_NO_PERMISSION,
-    DEGRADED_ERROR
+sealed interface OverlayShowResult {
+    data object Shown : OverlayShowResult
+    data object DegradedLockscreen : OverlayShowResult
+    data object DegradedNoPermission : OverlayShowResult
+    data class DegradedWindowError(val errorType: String) : OverlayShowResult
 }
 
 /**
@@ -55,10 +55,10 @@ class OverlayPopupManager(private val context: Context) {
         val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
         val km = context.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
         if (!pm.isInteractive || km.isKeyguardLocked) {
-            return@withContext OverlayShowResult.DEGRADED_LOCKSCREEN
+            return@withContext OverlayShowResult.DegradedLockscreen
         }
         if (!Settings.canDrawOverlays(context)) {
-            return@withContext OverlayShowResult.DEGRADED_NO_PERMISSION
+            return@withContext OverlayShowResult.DegradedNoPermission
         }
 
         removeViewImmediateInternal()
@@ -97,9 +97,11 @@ class OverlayPopupManager(private val context: Context) {
                     .setInterpolator(DecelerateInterpolator())
                     .start()
             }
-            OverlayShowResult.SHOWN
-        }.getOrElse {
-            OverlayShowResult.DEGRADED_ERROR
+            OverlayShowResult.Shown
+        }.getOrElse { err ->
+            OverlayShowResult.DegradedWindowError(
+                errorType = err.javaClass.simpleName.ifBlank { "WindowException" }
+            )
         }
     }
 

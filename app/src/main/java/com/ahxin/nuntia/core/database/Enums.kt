@@ -63,13 +63,14 @@ enum class CallConflictPolicy {
 enum class BuiltInSound(
     val key: String,
     val displayName: String,
-    val isShortSound: Boolean
+    val isShortSound: Boolean,
+    val clipDurationMs: Long
 ) {
-    WATER_DROP("water_drop", "清澈水滴", true),
-    WOODEN_FISH("wooden_fish", "清脆木鱼", true),
-    WIND_CHIME("wind_chime", "柔和风铃", true),
-    SOFT_DING("soft_ding", "轻柔叮咚", true),
-    ALARM_BELL("alarm_bell", "强穿透闹铃", false);
+    WATER_DROP("water_drop", "清澈水滴", true, 280L),
+    WOODEN_FISH("wooden_fish", "清脆木鱼", true, 220L),
+    WIND_CHIME("wind_chime", "柔和风铃", true, 750L),
+    SOFT_DING("soft_ding", "轻柔叮咚", true, 650L),
+    ALARM_BELL("alarm_bell", "强穿透闹铃", false, 1_400L);
 
     companion object {
         fun fromKey(key: String?): BuiltInSound =

@@ -92,9 +92,17 @@ class ReminderAlertActivity : ComponentActivity() {
     }
 
     private fun sendServiceAction(action: String) {
+        val handledInProcess = when (action) {
+            ReminderForegroundService.ACTION_DISMISS -> ReminderForegroundService.dispatchDismissIfAlive()
+            ReminderForegroundService.ACTION_SNOOZE -> ReminderForegroundService.dispatchSnoozeIfAlive()
+            ReminderForegroundService.ACTION_MUTE_AUDIO -> ReminderForegroundService.dispatchMuteIfAlive()
+            else -> false
+        }
+        if (handledInProcess) return
+
         val intent = Intent(this, ReminderForegroundService::class.java).apply {
             this.action = action
         }
-        startService(intent)
+        runCatching { startService(intent) }
     }
 }

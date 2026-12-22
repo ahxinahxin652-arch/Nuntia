@@ -38,7 +38,11 @@ data class TriggerEnvSnapshot(
     val taskExpectedApi: String? = null,
     val wakingAlarmAt: Long? = null,
     val deliveryApi: String? = null,
-    val alarmSlotIndex: Int? = null
+    val alarmSlotIndex: Int? = null,
+    val ringerMode: String? = null,
+    val alarmVolumePercent: Int? = null,
+    val notifVolumePercent: Int? = null,
+    val mediaVolumePercent: Int? = null
 ) {
     fun toJson(): String = json.encodeToString(this)
 
@@ -84,10 +88,22 @@ data class TriggerEnvSnapshot(
                 "Doze=${if (deviceIdleDoze) "是" else "否"}"
             )
         )
+        buildAudioVolumeSummary()?.let { parts.add("音频=$it") }
         if (!lastProcessExitReason.isNullOrBlank()) {
             parts.add("上次退出=$lastProcessExitReason")
         }
         return parts.joinToString(" | ")
+    }
+
+    private fun buildAudioVolumeSummary(): String? {
+        val items = mutableListOf<String>()
+        if (!ringerMode.isNullOrBlank()) {
+            items.add("响铃:${formatRingerMode(ringerMode)}")
+        }
+        if (alarmVolumePercent != null) items.add("闹钟:${alarmVolumePercent}%")
+        if (notifVolumePercent != null) items.add("通知:${notifVolumePercent}%")
+        if (mediaVolumePercent != null) items.add("媒体:${mediaVolumePercent}%")
+        return if (items.isEmpty()) null else items.joinToString(",")
     }
 
     private fun buildAlarmApiDetail(taskScheduledAt: Long?, zoneId: ZoneId): String {
@@ -125,6 +141,9 @@ data class TriggerEnvSnapshot(
         )
         if (!deliveryApi.isNullOrBlank()) {
             rows.add(1, "呈递 API" to deliveryApi)
+        }
+        buildAudioVolumeSummary()?.let { audioSummary ->
+            rows.add("系统音量" to audioSummary.replace(",", " · "))
         }
         if (!lastProcessExitReason.isNullOrBlank()) {
             rows.add("上次进程退出" to lastProcessExitReason)
@@ -174,6 +193,15 @@ data class TriggerEnvSnapshot(
             val mins = (thresholdMs / 60_000L).coerceAtLeast(1L)
             return "Skipped(Expired>${mins}m)"
         }
+
+        fun deliveryApiForOverlayError(errorType: String): String {
+            val clean = errorType.trim().ifBlank { "WindowException" }
+            return "NotificationManager.notify(OverlayError:$clean)"
+        }
+
+        const val RINGER_NORMAL = "NORMAL"
+        const val RINGER_VIBRATE = "VIBRATE"
+        const val RINGER_SILENT = "SILENT"
 
         const val SCREEN_UNLOCKED = "UNLOCKED"
         const val SCREEN_LOCKED_ON = "LOCKED_ON"
@@ -247,6 +275,13 @@ data class TriggerEnvSnapshot(
             SCREEN_UNLOCKED -> "亮屏解锁"
             SCREEN_LOCKED_ON -> "亮屏锁屏"
             SCREEN_OFF -> "息屏"
+            else -> code
+        }
+
+        fun formatRingerMode(code: String): String = when (code) {
+            RINGER_NORMAL -> "正常"
+            RINGER_VIBRATE -> "震动"
+            RINGER_SILENT -> "静音"
             else -> code
         }
 

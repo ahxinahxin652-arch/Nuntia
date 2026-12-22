@@ -176,4 +176,26 @@ class DiagnosticsReportFormatterTest {
         assertTrue(backupSlotSnap.toCompactSummary().contains("槽位=#2(兜底)"))
         assertTrue(backupSlotSnap.toDisplayRows().any { it.second.contains("槽位 #2") })
     }
+
+    @Test
+    fun `formats system audio stream volumes and overlay window exception class accurately`() {
+        val overlayErrApi = TriggerEnvSnapshot.deliveryApiForOverlayError("BadTokenException")
+        assertEquals("NotificationManager.notify(OverlayError:BadTokenException)", overlayErrApi)
+
+        val audioSnap = sampleSnapshot(
+            deliveryApi = overlayErrApi
+        ).copy(
+            ringerMode = TriggerEnvSnapshot.RINGER_SILENT,
+            alarmVolumePercent = 0,
+            notifVolumePercent = 0,
+            mediaVolumePercent = 40
+        )
+        val restored = TriggerEnvSnapshot.fromJson(audioSnap.toJson())
+        assertEquals(audioSnap, restored)
+
+        val summary = audioSnap.toCompactSummary()
+        assertTrue(summary.contains("呈递API=NotificationManager.notify(OverlayError:BadTokenException)"))
+        assertTrue(summary.contains("音频=响铃:静音,闹钟:0%,通知:0%,媒体:40%"))
+        assertTrue(audioSnap.toDisplayRows().any { it.first == "系统音量" && it.second.contains("闹钟:0%") })
+    }
 }

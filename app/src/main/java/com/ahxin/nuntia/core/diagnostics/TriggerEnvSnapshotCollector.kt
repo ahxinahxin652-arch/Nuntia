@@ -6,6 +6,7 @@ import android.app.KeyguardManager
 import android.app.NotificationManager
 import android.app.usage.UsageStatsManager
 import android.content.Context
+import android.media.AudioManager
 import android.os.Build
 import android.os.PowerManager
 import com.ahxin.nuntia.BuildConfig
@@ -73,6 +74,17 @@ class TriggerEnvSnapshotCollector(
         val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
         val km = context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        val audioMgr = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+
+        val ringerMode = when (audioMgr?.ringerMode) {
+            AudioManager.RINGER_MODE_NORMAL -> TriggerEnvSnapshot.RINGER_NORMAL
+            AudioManager.RINGER_MODE_VIBRATE -> TriggerEnvSnapshot.RINGER_VIBRATE
+            AudioManager.RINGER_MODE_SILENT -> TriggerEnvSnapshot.RINGER_SILENT
+            else -> null
+        }
+        val alarmVolPct = readStreamVolumePercent(audioMgr, AudioManager.STREAM_ALARM)
+        val notifVolPct = readStreamVolumePercent(audioMgr, AudioManager.STREAM_NOTIFICATION)
+        val mediaVolPct = readStreamVolumePercent(audioMgr, AudioManager.STREAM_MUSIC)
 
         val screenState = when {
             pm == null || !pm.isInteractive -> TriggerEnvSnapshot.SCREEN_OFF
@@ -119,8 +131,22 @@ class TriggerEnvSnapshotCollector(
             taskExpectedApi = if (dispatchPath != "EXPORT_CHECK") taskExpectedApi else null,
             wakingAlarmAt = wakingAlarmAt,
             deliveryApi = deliveryApi,
-            alarmSlotIndex = alarmSlotIndex
+            alarmSlotIndex = alarmSlotIndex,
+            ringerMode = ringerMode,
+            alarmVolumePercent = alarmVolPct,
+            notifVolumePercent = notifVolPct,
+            mediaVolumePercent = mediaVolPct
         )
+    }
+
+    private fun readStreamVolumePercent(audioMgr: AudioManager?, streamType: Int): Int? {
+        if (audioMgr == null) return null
+        return runCatching {
+            val max = audioMgr.getStreamMaxVolume(streamType)
+            if (max <= 0) return@runCatching null
+            val current = audioMgr.getStreamVolume(streamType).coerceIn(0, max)
+            ((current * 100.0) / max).toInt().coerceIn(0, 100)
+        }.getOrNull()
     }
 
     suspend fun collectDeviceHeader(): DiagnosticsDeviceHeader {
