@@ -104,6 +104,21 @@ object ScheduleSelfHealPolicy {
     }
 
     /**
+     * 判断本次槽位重排是否必须强制绕过内存差量跳过缓存、直接向系统 AlarmManager 重新注册。
+     * 当处于自愈恢复、系统事件强制重排，或首槽已到达/落入在途补发窗口（`<= nowMillis`）时，绝不信任旧内存缓存。
+     */
+    fun shouldBypassSlotDiffSkip(
+        forceReregister: Boolean,
+        selfHealReason: SelfHealReason?,
+        plannedSlots: List<Long>,
+        nowMillis: Long
+    ): Boolean {
+        if (forceReregister || selfHealReason != null) return true
+        val earliest = plannedSlots.firstOrNull() ?: return false
+        return earliest <= nowMillis
+    }
+
+    /**
      * 对单个计划时间戳进行处置分类：确保 0~过期阈值内的在途/可补发任务绝不被重排静默跳过吞掉。
      */
     fun classifyTriggerTimestamp(

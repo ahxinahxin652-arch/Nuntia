@@ -38,12 +38,15 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.android.ext.android.inject
 import java.time.Instant
@@ -144,10 +147,15 @@ class ReminderForegroundService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val triggerMutex = Mutex()
+    private val jobLock = Any()
     private var wakeLock: PowerManager.WakeLock? = null
+    private var currentExecutionToken: Long = 0L
     private var currentExecutionJob: Job? = null
+    @Volatile
     private var activeTaskEntity: CronTaskEntity? = null
+    @Volatile
     private var activeQueuedItem: QueuedReminder? = null
+    @Volatile
     private var activeFullscreenDeliveryApi: String? = null
 
     @Volatile
@@ -209,7 +217,7 @@ class ReminderForegroundService : Service() {
             }
             ACTION_OVERLAY_EARLY_DISMISS -> {
                 serviceScope.launch(Dispatchers.Main.immediate) {
-                    handleOverlayEarlyDismiss()
+                    handleOverlayEarlyDismiss(expectedToken = null)
                 }
             }
             else -> {
@@ -315,7 +323,8 @@ class ReminderForegroundService : Service() {
         val policy = prefs.toScheduleWindowPolicy(now)
         val zone = clock.currentZoneId()
         val enabledTasks = taskDao.getEnabledTasks()
-        val expiryThresholdMs = TriggerExpiryPolicy.thresholdForAlarmApi(alarmApi)
+        val exactGranted = alarmScheduler.canScheduleExactAlarms()
+        val expiryThresholdMs = TriggerExpiryPolicy.thresholdFor(alarmApi, exactGranted)
         val thresholdMins = TriggerExpiryPolicy.thresholdMinutes(expiryThresholdMs)
 
         val dueEntries = mutableListOf<Triple<CronTaskEntity, Long, String?>>()
@@ -365,7 +374,7 @@ class ReminderForegroundService : Service() {
             dueEntries.add(Triple(task, scheduled, snapshotJson))
         }
 
-        alarmScheduler.rescheduleNext(syncDaemonNotification = false)
+        alarmScheduler.rescheduleNext(syncDaemonNotification = false, forceReregister = true)
 
         if (dueEntries.isEmpty()) {
             settleIfIdle()
@@ -474,7 +483,9 @@ class ReminderForegroundService : Service() {
         )
 
         when (val decision = queueManager.enqueue(queued)) {
-            is QueueEnqueueDecision.StartImmediately -> launchQueuedItem(queued)
+            is QueueEnqueueDecision.StartImmediately -> launchQueuedItem(
+                ActiveExecutionLease(token = decision.token, item = decision.item)
+            )
             is QueueEnqueueDecision.Enqueued -> Unit
             is QueueEnqueueDecision.DowngradeToSilentNotification -> {
                 notificationHelper.postReminderBanner(task.id, task.title, task.content)
@@ -493,15 +504,46 @@ class ReminderForegroundService : Service() {
         }
     }
 
-    private fun launchQueuedItem(item: QueuedReminder) {
-        currentExecutionJob?.cancel()
-        currentExecutionJob = serviceScope.launch(Dispatchers.IO) {
-            var advanced = false
+    private fun bindExecutionJob(token: Long, job: Job) {
+        val staleJob = synchronized(jobLock) {
+            val prev = if (currentExecutionToken != token) currentExecutionJob else null
+            currentExecutionToken = token
+            currentExecutionJob = job
+            prev
+        }
+        staleJob?.cancel()
+    }
+
+    private fun cancelExecutionJobForToken(token: Long) {
+        val target = synchronized(jobLock) {
+            if (currentExecutionToken == token) currentExecutionJob else null
+        }
+        target?.cancel()
+    }
+
+    private fun clearAllExecutionJobs() {
+        val target = synchronized(jobLock) {
+            val job = currentExecutionJob
+            currentExecutionJob = null
+            currentExecutionToken = 0L
+            job
+        }
+        target?.cancel()
+    }
+
+    private fun launchQueuedItem(lease: ActiveExecutionLease) {
+        val token = lease.token
+        val item = lease.item
+        val job = serviceScope.launch(Dispatchers.IO) {
             try {
                 val task = taskDao.getById(item.taskId)
                 if (task == null) {
-                    advanced = true
-                    advanceQueue(withGap = false)
+                    val claimed = queueManager.tryClaimActiveCompletion(token)
+                    if (claimed != null) {
+                        withContext(NonCancellable) {
+                            advanceClaimedQueue(claimed.token, withGap = false)
+                        }
+                    }
                     return@launch
                 }
                 activeTaskEntity = task
@@ -516,57 +558,107 @@ class ReminderForegroundService : Service() {
 
                 when (task.uiMode) {
                     ReminderUiMode.NONE -> {
+                        var modeAOutcome: Pair<String?, String>? = null
                         val completed = withTimeoutOrNull(FINITE_EXECUTION_WATCHDOG_MS) {
-                            executeModeA(task, item)
+                            modeAOutcome = executeModeA(task)
                             true
                         }
                         if (completed == null) audioEngine.stopAll()
-                        advanced = true
-                        advanceQueue(withGap = true)
+                        val claimed = queueManager.tryClaimActiveCompletion(token)
+                        if (claimed != null) {
+                            withContext(NonCancellable) {
+                                if (!item.isTestTrigger) {
+                                    val outcome = modeAOutcome
+                                    val result = if (completed != null && outcome?.first == null) {
+                                        ReminderLogResult.AUTO_COMPLETED
+                                    } else {
+                                        ReminderLogResult.FAILED
+                                    }
+                                    val note = when {
+                                        completed == null -> "模式 A 执行超时已由看门狗安全中止"
+                                        outcome?.first != null -> outcome.first!!
+                                        else -> "模式 A 提醒完成"
+                                    }
+                                    val deliveryApi = outcome?.second ?: TriggerEnvSnapshot.DELIVERY_FAILED
+                                    logRepository.recordLog(
+                                        taskId = task.id,
+                                        taskTitle = task.title,
+                                        scheduledAt = item.scheduledAt,
+                                        triggeredAt = item.triggeredAt,
+                                        result = result,
+                                        detailNote = note,
+                                        envSnapshotJson = attachDeliveryApi(item.envSnapshotJson, deliveryApi)
+                                    )
+                                }
+                                advanceClaimedQueue(claimed.token, withGap = true)
+                            }
+                        }
                     }
                     ReminderUiMode.TRANSIENT_OVERLAY -> {
+                        var modeBOutcome: Triple<String?, String?, String>? = null
                         val completed = withTimeoutOrNull(FINITE_EXECUTION_WATCHDOG_MS) {
-                            executeModeB(task, item)
+                            modeBOutcome = executeModeB(task, token)
                             true
                         }
                         if (completed == null) {
                             overlayPopupManager.dismiss(animate = false)
                             audioEngine.stopAll()
                         }
-                        advanced = true
-                        advanceQueue(withGap = true)
+                        val claimed = queueManager.tryClaimActiveCompletion(token)
+                        if (claimed != null) {
+                            withContext(NonCancellable) {
+                                val outcome = modeBOutcome
+                                if (completed != null && outcome != null) {
+                                    recordModeBLog(task, item, outcome.first, outcome.second, outcome.third)
+                                } else if (!item.isTestTrigger) {
+                                    logRepository.recordLog(
+                                        taskId = task.id,
+                                        taskTitle = task.title,
+                                        scheduledAt = item.scheduledAt,
+                                        triggeredAt = item.triggeredAt,
+                                        result = ReminderLogResult.FAILED,
+                                        detailNote = "模式 B 执行超时已由看门狗安全中止",
+                                        envSnapshotJson = attachDeliveryApi(item.envSnapshotJson, TriggerEnvSnapshot.DELIVERY_FAILED)
+                                    )
+                                }
+                                advanceClaimedQueue(claimed.token, withGap = true)
+                            }
+                        }
                     }
                     ReminderUiMode.FULLSCREEN_FLASH -> {
-                        executeModeC(task, item)
-                        advanced = true
+                        executeModeC(task, item, token)
                     }
                 }
             } catch (ce: CancellationException) {
                 throw ce
             } catch (t: Throwable) {
-                overlayPopupManager.dismiss(animate = false)
-                audioEngine.stopAll()
-                if (!item.isTestTrigger) {
-                    runCatching {
-                        logRepository.recordLog(
-                            taskId = item.taskId,
-                            taskTitle = item.title,
-                            scheduledAt = item.scheduledAt,
-                            triggeredAt = item.triggeredAt,
-                            result = ReminderLogResult.FAILED,
-                            detailNote = "执行异常已安全恢复：${t.message ?: t.javaClass.simpleName}",
-                            envSnapshotJson = attachDeliveryApi(item.envSnapshotJson, TriggerEnvSnapshot.DELIVERY_FAILED)
-                        )
+                val claimed = queueManager.tryClaimActiveCompletion(token)
+                if (claimed != null) {
+                    withContext(NonCancellable) {
+                        overlayPopupManager.dismiss(animate = false)
+                        audioEngine.stopAll()
+                        if (!item.isTestTrigger) {
+                            runCatching {
+                                logRepository.recordLog(
+                                    taskId = item.taskId,
+                                    taskTitle = item.title,
+                                    scheduledAt = item.scheduledAt,
+                                    triggeredAt = item.triggeredAt,
+                                    result = ReminderLogResult.FAILED,
+                                    detailNote = "执行异常已安全恢复：${t.message ?: t.javaClass.simpleName}",
+                                    envSnapshotJson = attachDeliveryApi(item.envSnapshotJson, TriggerEnvSnapshot.DELIVERY_FAILED)
+                                )
+                            }
+                        }
+                        advanceClaimedQueue(claimed.token, withGap = false)
                     }
-                }
-                if (!advanced) {
-                    advanceQueue(withGap = false)
                 }
             }
         }
+        bindExecutionJob(token, job)
     }
 
-    private suspend fun executeModeA(task: CronTaskEntity, item: QueuedReminder) {
+    private suspend fun executeModeA(task: CronTaskEntity): Pair<String?, String> {
         // 模式 A 开启通知时：先清旧条 + ROM 缓冲 + 新 ID 弹出顶部横幅，仅保留最新 1 条
         val deliveryApi = if (task.showSilentNotification) {
             notificationHelper.postReminderBanner(
@@ -582,27 +674,19 @@ class ReminderForegroundService : Service() {
         val audioDone = CompletableDeferred<String?>()
         audioEngine.startFinite(task) { err -> audioDone.complete(err) }
         val error = audioDone.await()
-
-        if (!item.isTestTrigger) {
-            logRepository.recordLog(
-                taskId = task.id,
-                taskTitle = task.title,
-                scheduledAt = item.scheduledAt,
-                triggeredAt = item.triggeredAt,
-                result = if (error == null) ReminderLogResult.AUTO_COMPLETED else ReminderLogResult.FAILED,
-                detailNote = error ?: "模式 A 提醒完成",
-                envSnapshotJson = attachDeliveryApi(item.envSnapshotJson, deliveryApi)
-            )
-        }
+        return error to deliveryApi
     }
 
-    private suspend fun executeModeB(task: CronTaskEntity, item: QueuedReminder) {
+    private suspend fun executeModeB(
+        task: CronTaskEntity,
+        executionToken: Long
+    ): Triple<String?, String?, String> {
         val motionSpec = com.ahxin.nuntia.ui.theme.NuntiaMotionSpec.fromLevel(prefsRepo.getSnapshot().animationLevel)
         val showResult = overlayPopupManager.showOverlay(
             title = task.title,
             content = task.content,
             fadeInMs = motionSpec.overlayFadeInMs,
-            onTapDismiss = { handleOverlayEarlyDismiss() }
+            onTapDismiss = { handleOverlayEarlyDismiss(expectedToken = executionToken) }
         )
 
         var degradedNote: String? = null
@@ -638,26 +722,29 @@ class ReminderForegroundService : Service() {
         val audioDone = CompletableDeferred<String?>()
         audioEngine.startFinite(task) { err -> audioDone.complete(err) }
 
-        if (showResult == OverlayShowResult.SHOWN) {
+        return if (showResult == OverlayShowResult.SHOWN) {
             if (task.popupDismissMode == PopupDismissMode.FIXED_DURATION) {
-                val dismissTimer = serviceScope.launch(Dispatchers.Main.immediate) {
-                    delay(task.popupDurationMs)
-                    overlayPopupManager.dismiss(animate = true)
+                // 使用结构化子协程绑定定时淡出，确保提前轻触取消当前执行时定时器同步销毁，绝不误关下一条轻弹窗
+                val audioError = coroutineScope {
+                    val dismissTimer = launch(Dispatchers.Main.immediate) {
+                        delay(task.popupDurationMs)
+                        overlayPopupManager.dismiss(animate = true)
+                    }
+                    val err = audioDone.await()
+                    dismissTimer.join()
+                    err
                 }
-                val audioError = audioDone.await()
-                // 若音频结束早于弹窗停留时长，等待弹窗自然淡出完毕再收尾
-                dismissTimer.join()
                 overlayPopupManager.dismiss(animate = true)
-                recordModeBLog(task, item, degradedNote, audioError, deliveryApi)
+                Triple(degradedNote, audioError, deliveryApi)
             } else {
                 val audioError = audioDone.await()
                 delay(1_000L)
                 overlayPopupManager.dismiss(animate = true)
-                recordModeBLog(task, item, degradedNote, audioError, deliveryApi)
+                Triple(degradedNote, audioError, deliveryApi)
             }
         } else {
             val audioError = audioDone.await()
-            recordModeBLog(task, item, degradedNote, audioError, deliveryApi)
+            Triple(degradedNote, audioError, deliveryApi)
         }
     }
 
@@ -685,29 +772,31 @@ class ReminderForegroundService : Service() {
         )
     }
 
-    private fun handleOverlayEarlyDismiss() {
+    private fun handleOverlayEarlyDismiss(expectedToken: Long?) {
+        val claimed = queueManager.tryClaimActiveCompletion(expectedToken) ?: return
+        val item = claimed.item
         overlayPopupManager.dismiss(animate = true)
         audioEngine.stopAll()
-        currentExecutionJob?.cancel()
-        val task = activeTaskEntity
-        val item = activeQueuedItem
+        cancelExecutionJobForToken(claimed.token)
         serviceScope.launch(Dispatchers.IO) {
-            if (task != null && item != null && !item.isTestTrigger) {
-                logRepository.recordLog(
-                    taskId = task.id,
-                    taskTitle = task.title,
-                    scheduledAt = item.scheduledAt,
-                    triggeredAt = item.triggeredAt,
-                    result = ReminderLogResult.USER_DISMISSED,
-                    detailNote = "轻触模式 B 轻弹窗提前关闭并同步停音",
-                    envSnapshotJson = attachDeliveryApi(item.envSnapshotJson, TriggerEnvSnapshot.DELIVERY_WINDOW_MANAGER_OVERLAY)
-                )
+            withContext(NonCancellable) {
+                if (!item.isTestTrigger) {
+                    logRepository.recordLog(
+                        taskId = item.taskId,
+                        taskTitle = item.title,
+                        scheduledAt = item.scheduledAt,
+                        triggeredAt = item.triggeredAt,
+                        result = ReminderLogResult.USER_DISMISSED,
+                        detailNote = "轻触模式 B 轻弹窗提前关闭并同步停音",
+                        envSnapshotJson = attachDeliveryApi(item.envSnapshotJson, TriggerEnvSnapshot.DELIVERY_WINDOW_MANAGER_OVERLAY)
+                    )
+                }
+                advanceClaimedQueue(claimed.token, withGap = true)
             }
-            advanceQueue(withGap = true)
         }
     }
 
-    private suspend fun executeModeC(task: CronTaskEntity, item: QueuedReminder) {
+    private suspend fun executeModeC(task: CronTaskEntity, item: QueuedReminder, executionToken: Long) {
         val prefs = prefsRepo.getSnapshot()
         val canSnooze = task.snoozeCount < task.maxSnoozeCount
 
@@ -778,87 +867,118 @@ class ReminderForegroundService : Service() {
         }
 
         delay(task.autoStopTimeoutMs)
-        finishFullscreenAlert(ReminderLogResult.TIMEOUT, "响铃达超时阈值自动停止")
+        finishFullscreenAlert(
+            result = ReminderLogResult.TIMEOUT,
+            note = "响铃达超时阈值自动停止",
+            expectedToken = executionToken
+        )
     }
 
-    private suspend fun finishFullscreenAlert(result: ReminderLogResult, note: String) {
-        currentExecutionJob?.cancel()
-        audioEngine.stopAll()
-        alertStateHolder.clear()
-        notificationHelper.cancelFullscreenAlertNotification()
-
-        val task = activeTaskEntity
-        val item = activeQueuedItem
+    private suspend fun finishFullscreenAlert(
+        result: ReminderLogResult,
+        note: String,
+        expectedToken: Long? = null
+    ) {
+        val claimed = queueManager.tryClaimActiveCompletion(expectedToken) ?: return
+        val item = claimed.item
         val deliveryApi = activeFullscreenDeliveryApi ?: TriggerEnvSnapshot.DELIVERY_FULLSCREEN_INTENT
-        if (task != null && item != null && !item.isTestTrigger) {
-            taskDao.updateSnoozeState(task.id, null, 0, clock.nowMillis())
-            logRepository.recordLog(
-                taskId = task.id,
-                taskTitle = task.title,
-                scheduledAt = item.scheduledAt,
-                triggeredAt = item.triggeredAt,
-                result = result,
-                detailNote = note,
-                envSnapshotJson = attachDeliveryApi(item.envSnapshotJson, deliveryApi)
-            )
+        if (expectedToken == null) {
+            cancelExecutionJobForToken(claimed.token)
         }
-        advanceQueue(withGap = false)
-    }
+        withContext(NonCancellable) {
+            audioEngine.stopAll()
+            alertStateHolder.clear()
+            notificationHelper.cancelFullscreenAlertNotification()
 
-    private suspend fun handleSnoozeAction() {
-        currentExecutionJob?.cancel()
-        audioEngine.stopAll()
-        alertStateHolder.clear()
-        notificationHelper.cancelFullscreenAlertNotification()
-
-        val task = activeTaskEntity
-        val item = activeQueuedItem
-        val deliveryApi = activeFullscreenDeliveryApi ?: TriggerEnvSnapshot.DELIVERY_FULLSCREEN_INTENT
-        if (task != null && item != null && !item.isTestTrigger) {
-            val now = clock.nowMillis()
-            val refreshed = taskDao.getById(task.id) ?: task
-            val decision = SnoozePolicy.evaluateSnooze(
-                nowMillis = now,
-                snoozeDurationMs = refreshed.snoozeDurationMs,
-                currentSnoozeCount = refreshed.snoozeCount,
-                maxSnoozeCount = refreshed.maxSnoozeCount,
-                nextNormalTriggerAt = refreshed.nextTriggerAt
-            )
-            if (!decision.blockedByLimit) {
-                taskDao.updateSnoozeState(
-                    id = refreshed.id,
-                    snoozedUntil = decision.snoozedUntilMillis,
-                    snoozeCount = decision.nextSnoozeCount,
-                    updatedAt = now
-                )
-                alarmScheduler.rescheduleNext(syncDaemonNotification = false)
-                val note = if (decision.absorbedByNormalSchedule) {
-                    "稍后提醒 (${decision.nextSnoozeCount}/${refreshed.maxSnoozeCount})，因 60s 内已有正常周期已自动合并"
-                } else {
-                    "稍后提醒 ${refreshed.snoozeDurationMs / 60_000L} 分钟 (${decision.nextSnoozeCount}/${refreshed.maxSnoozeCount})"
-                }
+            if (!item.isTestTrigger) {
+                taskDao.updateSnoozeState(item.taskId, null, 0, clock.nowMillis())
                 logRepository.recordLog(
-                    taskId = refreshed.id,
-                    taskTitle = refreshed.title,
+                    taskId = item.taskId,
+                    taskTitle = item.title,
                     scheduledAt = item.scheduledAt,
                     triggeredAt = item.triggeredAt,
-                    result = ReminderLogResult.SNOOZED,
+                    result = result,
                     detailNote = note,
                     envSnapshotJson = attachDeliveryApi(item.envSnapshotJson, deliveryApi)
                 )
             }
+            advanceClaimedQueue(claimed.token, withGap = false)
         }
-        advanceQueue(withGap = false)
     }
 
-    private suspend fun advanceQueue(withGap: Boolean = false) {
+    private suspend fun handleSnoozeAction() {
+        val claimed = queueManager.tryClaimActiveCompletion(expectedToken = null) ?: return
+        val item = claimed.item
+        val taskSnapshot = activeTaskEntity
+        val deliveryApi = activeFullscreenDeliveryApi ?: TriggerEnvSnapshot.DELIVERY_FULLSCREEN_INTENT
+        cancelExecutionJobForToken(claimed.token)
+
+        withContext(NonCancellable) {
+            audioEngine.stopAll()
+            alertStateHolder.clear()
+            notificationHelper.cancelFullscreenAlertNotification()
+
+            if (!item.isTestTrigger) {
+                val now = clock.nowMillis()
+                val refreshed = taskDao.getById(item.taskId) ?: taskSnapshot
+                if (refreshed != null) {
+                    val decision = SnoozePolicy.evaluateSnooze(
+                        nowMillis = now,
+                        snoozeDurationMs = refreshed.snoozeDurationMs,
+                        currentSnoozeCount = refreshed.snoozeCount,
+                        maxSnoozeCount = refreshed.maxSnoozeCount,
+                        nextNormalTriggerAt = refreshed.nextTriggerAt
+                    )
+                    if (!decision.blockedByLimit) {
+                        taskDao.updateSnoozeState(
+                            id = refreshed.id,
+                            snoozedUntil = decision.snoozedUntilMillis,
+                            snoozeCount = decision.nextSnoozeCount,
+                            updatedAt = now
+                        )
+                        alarmScheduler.rescheduleNext(syncDaemonNotification = false, forceReregister = true)
+                        val note = if (decision.absorbedByNormalSchedule) {
+                            "稍后提醒 (${decision.nextSnoozeCount}/${refreshed.maxSnoozeCount})，因 60s 内已有正常周期已自动合并"
+                        } else {
+                            "稍后提醒 ${refreshed.snoozeDurationMs / 60_000L} 分钟 (${decision.nextSnoozeCount}/${refreshed.maxSnoozeCount})"
+                        }
+                        logRepository.recordLog(
+                            taskId = refreshed.id,
+                            taskTitle = refreshed.title,
+                            scheduledAt = item.scheduledAt,
+                            triggeredAt = item.triggeredAt,
+                            result = ReminderLogResult.SNOOZED,
+                            detailNote = note,
+                            envSnapshotJson = attachDeliveryApi(item.envSnapshotJson, deliveryApi)
+                        )
+                    } else {
+                        taskDao.updateSnoozeState(refreshed.id, null, 0, now)
+                        logRepository.recordLog(
+                            taskId = refreshed.id,
+                            taskTitle = refreshed.title,
+                            scheduledAt = item.scheduledAt,
+                            triggeredAt = item.triggeredAt,
+                            result = ReminderLogResult.USER_DISMISSED,
+                            detailNote = "已达稍后提醒次数上限，自动关闭提醒",
+                            envSnapshotJson = attachDeliveryApi(item.envSnapshotJson, deliveryApi)
+                        )
+                    }
+                }
+            }
+            advanceClaimedQueue(claimed.token, withGap = false)
+        }
+    }
+
+    private suspend fun advanceClaimedQueue(claimedToken: Long, withGap: Boolean = false) {
+        if (withGap) {
+            delay(QUEUE_GAP_MS)
+        }
         activeTaskEntity = null
         activeQueuedItem = null
         activeFullscreenDeliveryApi = null
-        val next = queueManager.completeActiveAndPollNext()
-        if (next != null) {
-            if (withGap) delay(QUEUE_GAP_MS)
-            launchQueuedItem(next)
+        val nextLease = queueManager.completeClaimedAndPollNext(claimedToken)
+        if (nextLease != null) {
+            launchQueuedItem(nextLease)
         } else {
             settleIfIdle()
         }
@@ -922,7 +1042,7 @@ class ReminderForegroundService : Service() {
     override fun onDestroy() {
         if (activeInstance === this) activeInstance = null
         foregroundStarted = false
-        currentExecutionJob?.cancel()
+        clearAllExecutionJobs()
         overlayPopupManager.dismiss(animate = false)
         audioEngine.stopAll()
         alertStateHolder.clear()

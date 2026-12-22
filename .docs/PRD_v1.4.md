@@ -50,7 +50,7 @@
 - **4 槽滚动预埋（`AlarmSlotPlanner` + `AlarmScheduler`）**：
   - 每次重排以最小堆多路归并所有开启任务的正常周期与有效 Snooze，规划未来最多 **4 个升序去重（1 秒窗口合并）时间戳**，注册至槽位 `9001..9004`（共享 `showIntent = 9100`），多余旧槽显式取消；
   - 额外预埋前瞻窗口上限为 7 天（且始终保留首个触发点以支持低频月/年任务）；
-  - 缓存上次成功注册的 `(slots, exactGranted)` 执行**差量跳过**，无变化时不重复发起 `AlarmManager` IPC；
+  - 缓存上次全部槽位均成功注册的 `(slots, exactGranted)` 执行**差量跳过**，无变化时不重复发起 `AlarmManager` IPC；收到闹钟广播消费槽位、系统时间变更、触发自愈或首槽已到达时强制绕过差量缓存并以最小未来偏移重挂，杜绝自愈空转；
   - `Intent` 透传 `EXTRA_ALARM_SLOT_INDEX`，在诊断日志中清晰标识「主槽 `#0`」或「兜底槽 `#1~#3`」。
 - **全入口轻量自愈（`ScheduleSelfHealPolicy`）**：
   - 内部以协程 `Mutex` 串行化重排，快速检测 5 类异常（`lastRegisteredAlarmApi == null/NONE`、精确闹钟权限与已注册 API 不符、缺失下次触发点、超阈值过期、精确态超 5s 宽限期未推进），健康态直接短路零开销；
@@ -60,9 +60,9 @@
   - 存在开启任务时注册 `JOB_ID = 9501`（30 分钟周期、10 分钟弹性窗口、`setPersisted(true)`），空载自动取消；
   - 后台巡检在进程内直接执行自愈补挂 4 槽并写入 `WATCHDOG_RECOVERY` 审计日志（不强依赖后台拉起 FGS）。
 - **同进程热分发、并发幂等与 FGS 拦截保底**：
-  - 守护存活时走进程内热分发，`ReminderForegroundService.handleDueTrigger()` 以协程 `Mutex` 串行保护，杜绝多槽并发到达引发重复响铃；
-  - 冷启动 `startForegroundService()` 被系统拦截时，`AlarmReceiver` 在 `goAsync()` 10 秒窗口内先推进当前到期周期、对未过期任务**直发高优保底横幅通知（`BroadcastReceiver(FallbackBanner)`）**并立即重挂 4 槽续链；
-  - **动态不超发阈值（`TriggerExpiryPolicy`）**：`setAlarmClock` 保持 **5 分钟**，`setAndAllowWhileIdle` 非精确降级态放宽至 **15 分钟**；超阈值跳过并利用 `MissedCycleEstimator` 估算错过周期数（上限 999）写入 `MISSED` 日志；
+  - 守护存活时走进程内热分发，`ReminderForegroundService.handleDueTrigger()` 以协程 `Mutex` 串行保护，杜绝多槽并发到达引发重复响铃；队列执行采用单调递增 `token` 两阶段完成认领（`ReminderQueueManager`）+ 轻弹窗一次性点击守卫与结构化定时子协程，彻底杜绝提前关闭或超时并发重入吞掉同批下一条排队任务；
+  - 冷启动 `startForegroundService()` 被系统拦截时，`AlarmReceiver` 在 `goAsync()` 10 秒窗口内先推进当前到期周期、结合通话避让策略对未过期任务**触发震动并通过独立有声保底渠道（`nuntia_fallback_alert_v2`）直发高优横幅提醒（`BroadcastReceiver(FallbackBanner)`）**，随后立即强制重挂 4 槽续链；
+  - **动态不超发阈值（`TriggerExpiryPolicy`）**：`setAlarmClock` 保持 **5 分钟**，`setAndAllowWhileIdle` 非精确降级态放宽至 **15 分钟**（冷重启 `lastRegisteredAlarmApi == null` 时自动结合实时精确闹钟授权状态兜底推断，防止误判跳过等待批处理的降级任务）；超阈值跳过并利用 `MissedCycleEstimator` 估算错过周期数（上限 999）写入 `MISSED` 日志；
   - 手动停用任务（`toggleEnabled(false)`）、全量重算（`recalculateAllAndReschedule()`）及 `SystemBootReceiver` 统一在覆写排程前保留过期 `MISSED` 审计。
 
 ### 3.2 极简低功耗原生 View 轻弹窗（模式 B）
@@ -70,7 +70,7 @@
 - 轻触提前关闭并同步停音；锁屏/息屏态或无悬浮窗权限时自动降级为带 `setTimeoutAfter` 的顶部横幅通知并记 `DEGRADED`。
 
 ### 3.3 全机型兼容底层通知模块（模式 A 与守护通知彻底隔离）
-- 版本化独立渠道（`nuntia_daemon_v2` / `nuntia_reminder_popup_v2` / `nuntia_fullscreen_v2`）+ 分组隔离 + `NotificationIdRegistry` 先清旧 ID、ROM 缓冲间隔与全新递增 ID，确保每次触发都弹出顶部横幅且仅留最新 1 条。
+- 版本化独立渠道（`nuntia_daemon_v2` / `nuntia_reminder_popup_v2` / `nuntia_fullscreen_v2` / `nuntia_fallback_alert_v2`）+ 分组隔离 + `NotificationIdRegistry` 先清旧 ID、ROM 缓冲间隔与全新递增 ID，确保每次触发都弹出顶部横幅且仅留最新 1 条。
 
 ### 3.4 模式 C（锁屏全屏强提醒）与音频/免打扰
 - 柔和呼吸光效（可选减弱闪烁）、右滑 >70% 或长按 1.5s 关闭、Snooze 60s 去重与上限、实体音量键策略、音频 35s 硬超时 + 服务 45s 看门狗、通话避让、自定义起止时间睡眠免打扰。

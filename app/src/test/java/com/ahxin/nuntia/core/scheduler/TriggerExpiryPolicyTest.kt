@@ -74,6 +74,43 @@ class TriggerExpiryPolicyTest {
     }
 
     @Test
+    fun `resolveEffectiveAlarmApi and thresholdFor preserve 15m window after cold restart when exact alarm is revoked`() {
+        // Cold restart: lastRegisteredAlarmApi is null, exactAlarmGranted is false -> must NOT shrink to 5m!
+        assertEquals(
+            TriggerEnvSnapshot.API_SET_AND_ALLOW_WHILE_IDLE,
+            TriggerExpiryPolicy.resolveEffectiveAlarmApi(actualAlarmApi = null, exactAlarmGranted = false)
+        )
+        assertEquals(
+            TriggerExpiryPolicy.INEXACT_FALLBACK_EXPIRY_THRESHOLD_MS,
+            TriggerExpiryPolicy.thresholdFor(actualAlarmApi = null, exactAlarmGranted = false)
+        )
+        assertEquals(
+            TriggerExpiryPolicy.INEXACT_FALLBACK_EXPIRY_THRESHOLD_MS,
+            TriggerExpiryPolicy.thresholdFor(actualAlarmApi = TriggerEnvSnapshot.API_NONE, exactAlarmGranted = false)
+        )
+
+        val scheduled = 1_700_000_000_000L
+        val delayed8mAfterColdKill = scheduled + 8 * 60_000L
+        assertFalse(
+            TriggerExpiryPolicy.isExpired(
+                scheduled,
+                delayed8mAfterColdKill,
+                TriggerExpiryPolicy.thresholdFor(actualAlarmApi = null, exactAlarmGranted = false)
+            )
+        )
+
+        // Cold restart with exact alarm granted keeps strict 5m threshold
+        assertEquals(
+            TriggerEnvSnapshot.API_SET_ALARM_CLOCK,
+            TriggerExpiryPolicy.resolveEffectiveAlarmApi(actualAlarmApi = null, exactAlarmGranted = true)
+        )
+        assertEquals(
+            TriggerExpiryPolicy.DEFAULT_EXPIRY_THRESHOLD_MS,
+            TriggerExpiryPolicy.thresholdFor(actualAlarmApi = null, exactAlarmGranted = true)
+        )
+    }
+
+    @Test
     fun `deliveryApiForExpiredThreshold formats 5m and 15m accurately`() {
         assertEquals(
             TriggerEnvSnapshot.DELIVERY_SKIPPED_EXPIRED,

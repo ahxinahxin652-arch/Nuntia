@@ -51,7 +51,15 @@ class SystemBootReceiver : BroadcastReceiver(), KoinComponent {
                 val policy = prefsRepo.getSnapshot().toScheduleWindowPolicy(now)
                 val tasks = taskDao.getEnabledTasks()
 
-                val expiryThresholdMs = TriggerExpiryPolicy.thresholdForAlarmApi(AlarmScheduler.lastRegisteredAlarmApi)
+                val exactGranted = alarmScheduler.canScheduleExactAlarms()
+                val effectiveApi = TriggerExpiryPolicy.resolveEffectiveAlarmApi(
+                    actualAlarmApi = AlarmScheduler.lastRegisteredAlarmApi,
+                    exactAlarmGranted = exactGranted
+                )
+                val expiryThresholdMs = TriggerExpiryPolicy.thresholdFor(
+                    actualAlarmApi = AlarmScheduler.lastRegisteredAlarmApi,
+                    exactAlarmGranted = exactGranted
+                )
                 for (task in tasks) {
                     val audits = ScheduleSelfHealPolicy.buildPendingMissedAudits(
                         task = task,
@@ -70,7 +78,7 @@ class SystemBootReceiver : BroadcastReceiver(), KoinComponent {
                             result = ReminderLogResult.MISSED,
                             detailNote = audit.detailNote,
                             dispatchPath = TriggerEnvSnapshot.DISPATCH_SYSTEM_RECOVERY,
-                            actualAlarmApi = AlarmScheduler.lastRegisteredAlarmApi ?: TriggerEnvSnapshot.API_NONE,
+                            actualAlarmApi = AlarmScheduler.lastRegisteredAlarmApi ?: effectiveApi,
                             deliveryApi = TriggerEnvSnapshot.DELIVERY_SYSTEM_RECOVERY
                         )
                     }
@@ -87,7 +95,7 @@ class SystemBootReceiver : BroadcastReceiver(), KoinComponent {
                         taskDao.updateSnoozeState(task.id, null, 0, now)
                     }
                 }
-                alarmScheduler.rescheduleNext()
+                alarmScheduler.rescheduleNext(syncDaemonNotification = true, forceReregister = true)
             } finally {
                 pendingResult.finish()
             }

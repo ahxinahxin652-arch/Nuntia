@@ -39,6 +39,8 @@ class AlarmScheduler(
         const val MAX_ALARM_SLOTS = AlarmSlotPlanner.DEFAULT_MAX_SLOTS
         private const val REQUEST_CODE_SHOW_INTENT = 9100
         const val BATCH_WINDOW_MS = 1_000L
+        /** 在途逾期任务重挂系统 AlarmManager 时的最小未来触发偏移，确保各厂商 ROM 立即唤醒交付 */
+        private const val MIN_FUTURE_TRIGGER_OFFSET_MS = 250L
 
         /**
          * 最近一次成功向 AlarmManager 注册主闹钟时实际调用的系统 API 名称（用于导出体检头与巡检日志对照）。
@@ -57,6 +59,13 @@ class AlarmScheduler(
     @Volatile
     private var lastRegisteredExactGranted: Boolean? = null
 
+    /**
+     * 当 AlarmReceiver 收到任意系统闹钟广播时立即调用，标记系统已消费槽位，防止后续重排误走差量跳过。
+     */
+    fun onAlarmSlotConsumed() {
+        lastRegisteredSlots = emptyList()
+    }
+
     fun canScheduleExactAlarms(): Boolean {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             alarmManager.canScheduleExactAlarms()
@@ -68,7 +77,7 @@ class AlarmScheduler(
     override fun isInexactFallbackActive(): Boolean = !canScheduleExactAlarms()
 
     override suspend fun rescheduleNext() {
-        rescheduleNext(syncDaemonNotification = true)
+        rescheduleNext(syncDaemonNotification = true, forceReregister = false)
     }
 
     override suspend fun rescheduleIfStaleOrUnregistered(graceMs: Long): Boolean {
@@ -97,16 +106,19 @@ class AlarmScheduler(
 
             val now = clock.nowMillis()
             val exactGranted = canScheduleExactAlarms()
-            val expiryThresholdMs = TriggerExpiryPolicy.thresholdForAlarmApi(lastRegisteredAlarmApi)
-            if (ScheduleSelfHealPolicy.evaluateSelfHealNeeded(
-                    enabledTasks = enabledTasks,
-                    nowMillis = now,
-                    lastRegisteredAlarmApi = lastRegisteredAlarmApi,
-                    exactAlarmGranted = exactGranted,
-                    expiryThresholdMs = expiryThresholdMs,
-                    graceMs = graceMs
-                ) == null
-            ) {
+            val expiryThresholdMs = TriggerExpiryPolicy.thresholdFor(
+                actualAlarmApi = lastRegisteredAlarmApi,
+                exactAlarmGranted = exactGranted
+            )
+            val selfHealReason = ScheduleSelfHealPolicy.evaluateSelfHealNeeded(
+                enabledTasks = enabledTasks,
+                nowMillis = now,
+                lastRegisteredAlarmApi = lastRegisteredAlarmApi,
+                exactAlarmGranted = exactGranted,
+                expiryThresholdMs = expiryThresholdMs,
+                graceMs = graceMs
+            )
+            if (selfHealReason == null) {
                 ScheduleWatchdogScheduler.sync(context, hasEnabledTasks = true)
                 return@withLock false
             }
@@ -115,7 +127,9 @@ class AlarmScheduler(
                 syncDaemonNotification = syncDaemonNotification,
                 auditDispatchPath = auditDispatchPath,
                 auditDeliveryApi = auditDeliveryApi,
-                preloadedEnabledTasks = enabledTasks
+                preloadedEnabledTasks = enabledTasks,
+                forceReregister = true,
+                selfHealReason = selfHealReason
             )
             true
         }
@@ -129,13 +143,15 @@ class AlarmScheduler(
     suspend fun rescheduleNext(
         syncDaemonNotification: Boolean,
         auditDispatchPath: String = TriggerEnvSnapshot.DISPATCH_RESCHEDULE_AUDIT,
-        auditDeliveryApi: String = TriggerEnvSnapshot.DELIVERY_RESCHEDULE_AUDIT
+        auditDeliveryApi: String = TriggerEnvSnapshot.DELIVERY_RESCHEDULE_AUDIT,
+        forceReregister: Boolean = false
     ) {
         val shouldSyncDaemon = rescheduleMutex.withLock {
             rescheduleNextUnlocked(
                 syncDaemonNotification = syncDaemonNotification,
                 auditDispatchPath = auditDispatchPath,
-                auditDeliveryApi = auditDeliveryApi
+                auditDeliveryApi = auditDeliveryApi,
+                forceReregister = forceReregister
             )
         }
         if (shouldSyncDaemon) {
@@ -147,13 +163,23 @@ class AlarmScheduler(
         syncDaemonNotification: Boolean,
         auditDispatchPath: String,
         auditDeliveryApi: String,
-        preloadedEnabledTasks: List<CronTaskEntity>? = null
+        preloadedEnabledTasks: List<CronTaskEntity>? = null,
+        forceReregister: Boolean = false,
+        selfHealReason: SelfHealReason? = null
     ): Boolean {
         val now = clock.nowMillis()
         val prefs = prefsRepo.getSnapshot()
         val policy = prefs.toScheduleWindowPolicy(now)
         val zone = clock.currentZoneId()
-        val expiryThresholdMs = TriggerExpiryPolicy.thresholdForAlarmApi(lastRegisteredAlarmApi)
+        val exactGranted = canScheduleExactAlarms()
+        val effectiveAuditApi = TriggerExpiryPolicy.resolveEffectiveAlarmApi(
+            actualAlarmApi = lastRegisteredAlarmApi,
+            exactAlarmGranted = exactGranted
+        )
+        val expiryThresholdMs = TriggerExpiryPolicy.thresholdFor(
+            actualAlarmApi = lastRegisteredAlarmApi,
+            exactAlarmGranted = exactGranted
+        )
 
         val enabledTasks = preloadedEnabledTasks ?: taskDao.getEnabledTasks()
         if (enabledTasks.isEmpty()) {
@@ -201,7 +227,7 @@ class AlarmScheduler(
                         result = ReminderLogResult.MISSED,
                         detailNote = detailNote,
                         dispatchPath = auditDispatchPath,
-                        actualAlarmApi = lastRegisteredAlarmApi ?: TriggerEnvSnapshot.API_NONE,
+                        actualAlarmApi = lastRegisteredAlarmApi ?: effectiveAuditApi,
                         deliveryApi = auditDeliveryApi
                     )
                     nextNormal = CronTriggerCalculator.computeNextTriggerMillis(
@@ -238,7 +264,7 @@ class AlarmScheduler(
                         result = ReminderLogResult.MISSED,
                         detailNote = detailNote,
                         dispatchPath = auditDispatchPath,
-                        actualAlarmApi = lastRegisteredAlarmApi ?: TriggerEnvSnapshot.API_NONE,
+                        actualAlarmApi = lastRegisteredAlarmApi ?: effectiveAuditApi,
                         deliveryApi = auditDeliveryApi
                     )
                     taskDao.updateSnoozeState(task.id, null, 0, now)
@@ -270,13 +296,20 @@ class AlarmScheduler(
             return syncDaemonNotification && prefs.keepAliveServiceEnabled
         }
 
-        val exactGranted = canScheduleExactAlarms()
-        val slotsUnchanged = plannedSlots == lastRegisteredSlots &&
+        val bypassDiffSkip = ScheduleSelfHealPolicy.shouldBypassSlotDiffSkip(
+            forceReregister = forceReregister,
+            selfHealReason = selfHealReason,
+            plannedSlots = plannedSlots,
+            nowMillis = now
+        )
+        val slotsUnchanged = !bypassDiffSkip &&
+            plannedSlots == lastRegisteredSlots &&
             lastRegisteredExactGranted == exactGranted &&
             lastRegisteredAlarmApi != null
 
         if (!slotsUnchanged) {
             var primaryRegistered = false
+            var allSlotsRegistered = true
             plannedSlots.forEachIndexed { slotIndex, triggerAt ->
                 val ok = scheduleSlotInternal(
                     triggerAtMillis = triggerAt,
@@ -288,11 +321,15 @@ class AlarmScheduler(
                 if (slotIndex == 0) {
                     primaryRegistered = ok
                 }
+                if (!ok) {
+                    allSlotsRegistered = false
+                }
             }
             for (unusedIdx in plannedSlots.size until MAX_ALARM_SLOTS) {
                 cancelPendingAlarm(REQUEST_CODE_ALARM_SLOT_BASE + unusedIdx)
             }
-            if (primaryRegistered) {
+            // 仅当主槽与所有规划兜底槽全部注册成功时才写入差量缓存，防止副槽失败后永远跳过补挂
+            if (primaryRegistered && allSlotsRegistered) {
                 lastRegisteredSlots = plannedSlots
                 lastRegisteredExactGranted = exactGranted
             } else {
@@ -356,9 +393,11 @@ class AlarmScheduler(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val osTriggerAt = maxOf(triggerAtMillis, clock.nowMillis() + MIN_FUTURE_TRIGGER_OFFSET_MS)
+
         if (!exactGranted) {
             val ok = runCatching {
-                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi)
+                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, osTriggerAt, pi)
             }.isSuccess
             if (ok && slotIndex == 0) {
                 lastRegisteredAlarmApi = invokedApi
@@ -374,7 +413,7 @@ class AlarmScheduler(
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             alarmManager.setAlarmClock(
-                AlarmManager.AlarmClockInfo(triggerAtMillis, showIntent),
+                AlarmManager.AlarmClockInfo(osTriggerAt, showIntent),
                 pi
             )
             if (slotIndex == 0) {

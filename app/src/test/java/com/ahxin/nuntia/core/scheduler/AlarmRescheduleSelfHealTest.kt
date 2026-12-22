@@ -4,6 +4,7 @@ import com.ahxin.nuntia.core.cron.ScheduleWindowPolicy
 import com.ahxin.nuntia.core.database.CronTaskEntity
 import com.ahxin.nuntia.core.diagnostics.TriggerEnvSnapshot
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -215,6 +216,52 @@ class AlarmRescheduleSelfHealTest {
                 zoneId = zone,
                 policy = ScheduleWindowPolicy()
             ).isEmpty()
+        )
+    }
+
+    @Test
+    fun `shouldBypassSlotDiffSkip forces AlarmManager registration on self heal, force flag, or overdue primary slot`() {
+        val futureSlots = listOf(now + 60_000L, now + 120_000L)
+        val overdueInFlightSlots = listOf(now - 6_000L, now + 1_194_000L)
+
+        // Healthy steady-state with future slots can use diff skip
+        assertFalse(
+            ScheduleSelfHealPolicy.shouldBypassSlotDiffSkip(
+                forceReregister = false,
+                selfHealReason = null,
+                plannedSlots = futureSlots,
+                nowMillis = now
+            )
+        )
+
+        // P0-1 regression: stale exact alarm self-heal must NEVER diff-skip even when plannedSlots match cache
+        assertTrue(
+            ScheduleSelfHealPolicy.shouldBypassSlotDiffSkip(
+                forceReregister = false,
+                selfHealReason = SelfHealReason.TASK_STALE_EXACT_GRACE_EXCEEDED,
+                plannedSlots = overdueInFlightSlots,
+                nowMillis = now
+            )
+        )
+
+        // Overdue / due primary slot always bypasses diff-skip
+        assertTrue(
+            ScheduleSelfHealPolicy.shouldBypassSlotDiffSkip(
+                forceReregister = false,
+                selfHealReason = null,
+                plannedSlots = overdueInFlightSlots,
+                nowMillis = now
+            )
+        )
+
+        // Explicit forceReregister (SystemBootReceiver / alarm fired re-arm) always bypasses diff-skip
+        assertTrue(
+            ScheduleSelfHealPolicy.shouldBypassSlotDiffSkip(
+                forceReregister = true,
+                selfHealReason = null,
+                plannedSlots = futureSlots,
+                nowMillis = now
+            )
         )
     }
 }

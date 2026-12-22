@@ -6,4 +6,6 @@
     <string name="channel_popup_desc">用于模式 A 通知与模式 B 无悬浮窗权限时的顶部横幅弹出</string>
     <string name="channel_fullscreen_name">强提醒闹钟</string>
     <string name="channel_fullscreen_desc">用于模式 C 锁屏亮屏弹窗与响铃控制</string>
+    <string name="channel_fallback_name">后台受限保底提醒</string>
+    <string name="channel_fallback_desc">用于系统拦截后台服务启动时的有声震动保底横幅提醒</string>
 </resources>

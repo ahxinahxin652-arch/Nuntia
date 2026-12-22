@@ -6,6 +6,8 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.RingtoneManager
 import androidx.core.app.NotificationCompat
 import com.ahxin.nuntia.MainActivity
 import com.ahxin.nuntia.R
@@ -32,6 +34,7 @@ class NotificationHelper(
         const val CHANNEL_DAEMON = "nuntia_daemon_v2"
         const val CHANNEL_REMINDER_POPUP = "nuntia_reminder_popup_v2"
         const val CHANNEL_FULLSCREEN = "nuntia_fullscreen_v2"
+        const val CHANNEL_FALLBACK_ALERT = "nuntia_fallback_alert_v2"
 
         // 历史旧渠道 ID（启动初始化时自动清理，避免设置页出现重复渠道）
         private val LEGACY_CHANNEL_IDS = listOf(
@@ -104,7 +107,27 @@ class NotificationHelper(
                 setBypassDnd(true)
             }
 
-            nm.createNotificationChannels(listOf(daemonChannel, popupChannel, fullscreenChannel))
+            // 4. 后台 FGS 被系统拦截时的有声+震动保底提醒渠道（无法运行自研音频引擎时依赖系统渠道发声震动叫醒用户）
+            val fallbackChannel = NotificationChannel(
+                CHANNEL_FALLBACK_ALERT,
+                context.getString(R.string.channel_fallback_name),
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = context.getString(R.string.channel_fallback_desc)
+                val defaultUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                val audioAttrs = AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+                setSound(defaultUri, audioAttrs)
+                enableVibration(true)
+                vibrationPattern = longArrayOf(0L, 220L, 120L, 220L)
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            }
+
+            nm.createNotificationChannels(
+                listOf(daemonChannel, popupChannel, fullscreenChannel, fallbackChannel)
+            )
             channelsInitialized = true
         }
     }
@@ -153,6 +176,42 @@ class NotificationHelper(
         content: String,
         timeoutAfterMs: Long? = null
     ) {
+        postBannerInternal(
+            channelId = CHANNEL_REMINDER_POPUP,
+            taskId = taskId,
+            title = title,
+            content = content,
+            timeoutAfterMs = timeoutAfterMs,
+            defaultVibratingAlert = false
+        )
+    }
+
+    /**
+     * 发送后台服务被系统拦截时的保底有声+震动高优横幅提醒（独立 `CHANNEL_FALLBACK_ALERT` 渠道，防止静音零震动漏感知）。
+     */
+    suspend fun postFallbackAlertBanner(
+        taskId: Long,
+        title: String,
+        content: String
+    ) {
+        postBannerInternal(
+            channelId = CHANNEL_FALLBACK_ALERT,
+            taskId = taskId,
+            title = title,
+            content = content,
+            timeoutAfterMs = null,
+            defaultVibratingAlert = true
+        )
+    }
+
+    private suspend fun postBannerInternal(
+        channelId: String,
+        taskId: Long,
+        title: String,
+        content: String,
+        timeoutAfterMs: Long?,
+        defaultVibratingAlert: Boolean
+    ) {
         ensureChannels()
         val (previousId, freshId) = idRegistry.allocateNextForTask(taskId)
         if (previousId != null) {
@@ -170,7 +229,7 @@ class NotificationHelper(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val builder = NotificationCompat.Builder(context, CHANNEL_REMINDER_POPUP)
+        val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(title)
             .setContentText(content.ifBlank { "定时提醒已触发" })
@@ -185,6 +244,10 @@ class NotificationHelper(
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+
+        if (defaultVibratingAlert) {
+            builder.setDefaults(NotificationCompat.DEFAULT_SOUND or NotificationCompat.DEFAULT_VIBRATE)
+        }
 
         if (timeoutAfterMs != null && timeoutAfterMs > 0L) {
             builder.setTimeoutAfter(timeoutAfterMs)

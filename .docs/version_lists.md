@@ -4,6 +4,22 @@
 
 ---
 
+## v1.4.6（2026-12-22）· 小迭代
+### 修复（Fixed）
+- **修复自愈重排误命中差量跳过缓存导致在途逾期闹钟空转 5 分钟漏报的问题（`AlarmScheduler` / `ScheduleSelfHealPolicy` / `AlarmReceiver`）**：
+  - `AlarmReceiver` 收到系统闹钟广播消费槽位时立即失效内存槽位缓存；
+  - 自愈触发（如 `TASK_STALE_EXACT_GRACE_EXCEEDED`）、系统事件恢复或首槽已到达时强制绕过差量跳过并以最小未来偏移重挂 `AlarmManager`，彻底消除自愈返回成功却零 IPC 空转直至超时的缺陷。
+- **修复并发批次中轻触关闭模式 B 或结束模式 C 时重入竞态吞掉下一条排队任务的缺陷（`ReminderQueueManager` / `ReminderForegroundService` / `OverlayPopupManager`）**：
+  - 为每次出队执行引入单调递增 `token` 两阶段原子完成认领机制与按 `token` 精准绑定的协程取消保护，确保单条提醒无论轻触连点、自动结束、超时或通知栏动作碰撞均仅推进一次队列、绝不误杀已出队的下一条任务；
+  - `OverlayPopupManager` 增加 `AtomicBoolean` 一次性点击守卫与淡出期禁点保护，并将模式 B 定时淡出协程纳入结构化并发作用域随父任务联动销毁。
+- **修复冷启动前台服务被拦截时保底横幅无声零震动导致漏感知的问题（`NotificationHelper` / `AlarmReceiver` / `strings.xml`）**：
+  - 新增独立有声+震动保底提醒通知渠道 `nuntia_fallback_alert_v2`，在 `goAsync()` 兜底路径中联动通话避让策略同步触发任务震动与有声高优横幅提醒，并强制重挂后续 4 槽闹钟。
+- **修复进程冷重启后非精确降级态过期阈值误缩为 5 分钟及副槽注册失败被缓存掩盖的问题（`TriggerExpiryPolicy` / `AlarmScheduler` / `SystemBootReceiver` / `TaskRepository`）**：
+  - 当内存 `lastRegisteredAlarmApi` 为空时，自动结合实时 `canScheduleExactAlarms()` 授权真值推断有效调度 API（未授精确闹钟保持 15 分钟阈值），防止误杀等待系统批处理的合法提醒；
+  - 仅在主槽与全部规划兜底槽均注册成功时才提交差量缓存，确保副槽偶发注册失败后可在后续巡检中自动补齐。
+
+---
+
 ## v1.4.5（2026-12-21）· 小迭代
 ### 修复（Fixed）
 - **恢复触发日志页列表调试信息（`LogsScreen`）**：还原日志列表行底部的分发路径、实际唤醒 API 与屏幕状态标签（如 `热分发 · setAlarmClock · 亮屏解锁`）以及 `.txt` 诊断报告导出原格式标识，方便真机直接排查调试。

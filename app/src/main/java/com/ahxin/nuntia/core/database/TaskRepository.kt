@@ -176,7 +176,15 @@ class TaskRepository(
         policy: com.ahxin.nuntia.core.cron.ScheduleWindowPolicy,
         sourcePrefix: String
     ) {
-        val expiryThresholdMs = TriggerExpiryPolicy.thresholdForAlarmApi(AlarmScheduler.lastRegisteredAlarmApi)
+        val exactGranted = !alarmRescheduler.isInexactFallbackActive()
+        val effectiveApi = TriggerExpiryPolicy.resolveEffectiveAlarmApi(
+            actualAlarmApi = AlarmScheduler.lastRegisteredAlarmApi,
+            exactAlarmGranted = exactGranted
+        )
+        val expiryThresholdMs = TriggerExpiryPolicy.thresholdFor(
+            actualAlarmApi = AlarmScheduler.lastRegisteredAlarmApi,
+            exactAlarmGranted = exactGranted
+        )
         val audits = ScheduleSelfHealPolicy.buildPendingMissedAudits(
             task = task,
             nowMillis = nowMillis,
@@ -194,7 +202,7 @@ class TaskRepository(
                 result = ReminderLogResult.MISSED,
                 detailNote = audit.detailNote,
                 dispatchPath = TriggerEnvSnapshot.DISPATCH_RESCHEDULE_AUDIT,
-                actualAlarmApi = AlarmScheduler.lastRegisteredAlarmApi ?: TriggerEnvSnapshot.API_NONE,
+                actualAlarmApi = AlarmScheduler.lastRegisteredAlarmApi ?: effectiveApi,
                 deliveryApi = TriggerEnvSnapshot.DELIVERY_RESCHEDULE_AUDIT
             )
         }

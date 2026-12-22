@@ -4,12 +4,16 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.ContextCompat
+import com.ahxin.nuntia.core.audio.CallStateDetector
 import com.ahxin.nuntia.core.audio.NotificationHelper
+import com.ahxin.nuntia.core.audio.VibratorCompat
 import com.ahxin.nuntia.core.common.NuntiaClock
 import com.ahxin.nuntia.core.cron.CronTriggerCalculator
+import com.ahxin.nuntia.core.database.CallConflictPolicy
 import com.ahxin.nuntia.core.database.CronTaskDao
 import com.ahxin.nuntia.core.database.LogRepository
 import com.ahxin.nuntia.core.database.ReminderLogResult
+import com.ahxin.nuntia.core.database.VibrationPattern
 import com.ahxin.nuntia.core.datastore.UserPreferencesRepository
 import com.ahxin.nuntia.core.diagnostics.TriggerEnvSnapshot
 import kotlinx.coroutines.CoroutineScope
@@ -40,6 +44,8 @@ class AlarmReceiver : BroadcastReceiver(), KoinComponent {
     private val prefsRepo: UserPreferencesRepository by inject()
     private val logRepository: LogRepository by inject()
     private val notificationHelper: NotificationHelper by inject()
+    private val vibratorCompat: VibratorCompat by inject()
+    private val callStateDetector: CallStateDetector by inject()
     private val alarmScheduler: AlarmScheduler by inject()
     private val clock: NuntiaClock by inject()
 
@@ -49,6 +55,11 @@ class AlarmReceiver : BroadcastReceiver(), KoinComponent {
         val testTaskId = intent.getLongExtra(EXTRA_TEST_TASK_ID, -1L).takeIf { it > 0L }
         val alarmApi = intent.getStringExtra(EXTRA_ALARM_API)
         val alarmSlotIndex = intent.getIntExtra(EXTRA_ALARM_SLOT_INDEX, -1).takeIf { it >= 0 }
+
+        // 系统 AlarmManager 已消费本次槽位 PendingIntent，立即失效内存差量缓存防止后续重排误跳过
+        if (testTaskId == null) {
+            alarmScheduler.onAlarmSlotConsumed()
+        }
 
         // 优先进程内热分发：常驻守护存活时零冷启动延迟、零后台启动 FGS 异常
         if (ReminderForegroundService.dispatchAlarmIfAlive(scheduledAt, testTaskId, alarmApi, alarmSlotIndex)) {
@@ -99,17 +110,22 @@ class AlarmReceiver : BroadcastReceiver(), KoinComponent {
     ) {
         val now = clock.nowMillis()
         val errName = err.javaClass.simpleName
-        val expiryThresholdMs = TriggerExpiryPolicy.thresholdForAlarmApi(alarmApi)
+        val exactGranted = alarmScheduler.canScheduleExactAlarms()
+        val effectiveApi = TriggerExpiryPolicy.resolveEffectiveAlarmApi(alarmApi, exactGranted)
+        val expiryThresholdMs = TriggerExpiryPolicy.thresholdFor(alarmApi, exactGranted)
         val thresholdMins = TriggerExpiryPolicy.thresholdMinutes(expiryThresholdMs)
 
         if (testTaskId != null) {
             val testTask = runCatching { taskDao.getById(testTaskId) }.getOrNull()
             if (testTask != null) {
+                if (testTask.vibrateEnabled) {
+                    runCatching { vibratorCompat.vibrateOnce(testTask.vibrationPattern) }
+                }
                 runCatching {
-                    notificationHelper.postReminderBanner(
+                    notificationHelper.postFallbackAlertBanner(
                         taskId = testTask.id,
                         title = testTask.title,
-                        content = testTask.content.ifBlank { "测试提醒（后台服务受限已降级横幅）" }
+                        content = testTask.content.ifBlank { "测试提醒（后台服务受限已降级有声横幅）" }
                     )
                 }
             }
@@ -120,9 +136,9 @@ class AlarmReceiver : BroadcastReceiver(), KoinComponent {
                     scheduledAt = scheduledAt,
                     triggeredAt = now,
                     result = ReminderLogResult.FAILED,
-                    detailNote = "系统拦截后台启动前台服务（$errName），测试触发已降级为保底横幅提醒",
+                    detailNote = "系统拦截后台启动前台服务（$errName），测试触发已降级为有声震动保底横幅提醒",
                     dispatchPath = TriggerEnvSnapshot.DISPATCH_FGS_BLOCKED,
-                    actualAlarmApi = alarmApi,
+                    actualAlarmApi = alarmApi ?: effectiveApi,
                     wakingAlarmAt = scheduledAt,
                     deliveryApi = TriggerEnvSnapshot.DELIVERY_FGS_BLOCKED_BANNER,
                     alarmSlotIndex = alarmSlotIndex
@@ -133,6 +149,8 @@ class AlarmReceiver : BroadcastReceiver(), KoinComponent {
 
         val prefs = runCatching { prefsRepo.getSnapshot() }.getOrNull()
         val policy = prefs?.toScheduleWindowPolicy(now) ?: com.ahxin.nuntia.core.cron.ScheduleWindowPolicy()
+        val callPolicy = prefs?.callConflictPolicy ?: CallConflictPolicy.VIBRATE_ONLY
+        val inCall = runCatching { callStateDetector.isInCallOrCommunication() }.getOrDefault(false)
         val zone = clock.currentZoneId()
         val enabledTasks = runCatching { taskDao.getEnabledTasks() }.getOrDefault(emptyList())
 
@@ -173,16 +191,59 @@ class AlarmReceiver : BroadcastReceiver(), KoinComponent {
                         result = ReminderLogResult.MISSED,
                         detailNote = "后台服务受限（$errName）且延迟超过 ${thresholdMins} 分钟（+${delaySec}s），按不超发策略跳过并已续订下一周期",
                         dispatchPath = TriggerEnvSnapshot.DISPATCH_FGS_BLOCKED,
-                        actualAlarmApi = alarmApi,
+                        actualAlarmApi = alarmApi ?: effectiveApi,
                         wakingAlarmAt = scheduledAt,
                         deliveryApi = TriggerEnvSnapshot.deliveryApiForExpiredThreshold(expiryThresholdMs),
                         alarmSlotIndex = alarmSlotIndex
                     )
                 }
-            } else {
-                // BroadcastReceiver 直接发送普通高优横幅通知不受 FGS 限制，作为最终触达保底
+            } else if (inCall && callPolicy == CallConflictPolicy.SKIP) {
+                runCatching {
+                    logRepository.recordLog(
+                        taskId = task.id,
+                        taskTitle = task.title,
+                        scheduledAt = taskScheduled,
+                        triggeredAt = now,
+                        result = ReminderLogResult.SKIPPED,
+                        detailNote = "后台服务受限（$errName）且当前处于通话/语音会议中，按设置静默跳过",
+                        dispatchPath = TriggerEnvSnapshot.DISPATCH_FGS_BLOCKED,
+                        actualAlarmApi = alarmApi ?: effectiveApi,
+                        wakingAlarmAt = scheduledAt,
+                        deliveryApi = TriggerEnvSnapshot.DELIVERY_SKIPPED_IN_CALL,
+                        alarmSlotIndex = alarmSlotIndex
+                    )
+                }
+            } else if (inCall) {
+                runCatching { vibratorCompat.vibrateOnce(VibrationPattern.SHORT) }
                 runCatching {
                     notificationHelper.postReminderBanner(
+                        taskId = task.id,
+                        title = task.title,
+                        content = "通话中降级轻震：${task.content}"
+                    )
+                }
+                runCatching {
+                    logRepository.recordLog(
+                        taskId = task.id,
+                        taskTitle = task.title,
+                        scheduledAt = taskScheduled,
+                        triggeredAt = now,
+                        result = ReminderLogResult.DEGRADED,
+                        detailNote = "后台服务受限（$errName）且通话/会议中，已降级为轻震 + 静音横幅并续订后续闹钟",
+                        dispatchPath = TriggerEnvSnapshot.DISPATCH_FGS_BLOCKED,
+                        actualAlarmApi = alarmApi ?: effectiveApi,
+                        wakingAlarmAt = scheduledAt,
+                        deliveryApi = TriggerEnvSnapshot.DELIVERY_CALL_VIBRATE_BANNER,
+                        alarmSlotIndex = alarmSlotIndex
+                    )
+                }
+            } else {
+                // BroadcastReceiver 直接触发任务震动并发送带提示音的独立保底渠道横幅，防止静音零震动导致漏感知
+                if (task.vibrateEnabled) {
+                    runCatching { vibratorCompat.vibrateOnce(task.vibrationPattern) }
+                }
+                runCatching {
+                    notificationHelper.postFallbackAlertBanner(
                         taskId = task.id,
                         title = task.title,
                         content = task.content
@@ -195,9 +256,9 @@ class AlarmReceiver : BroadcastReceiver(), KoinComponent {
                         scheduledAt = taskScheduled,
                         triggeredAt = now,
                         result = ReminderLogResult.DEGRADED,
-                        detailNote = "系统拦截后台启动前台服务（$errName），已自动降级为保底横幅提醒并续订后续闹钟",
+                        detailNote = "系统拦截后台启动前台服务（$errName），已自动降级为有声震动保底横幅提醒并续订后续闹钟",
                         dispatchPath = TriggerEnvSnapshot.DISPATCH_FGS_BLOCKED,
-                        actualAlarmApi = alarmApi,
+                        actualAlarmApi = alarmApi ?: effectiveApi,
                         wakingAlarmAt = scheduledAt,
                         deliveryApi = TriggerEnvSnapshot.DELIVERY_FGS_BLOCKED_BANNER,
                         alarmSlotIndex = alarmSlotIndex
@@ -216,7 +277,7 @@ class AlarmReceiver : BroadcastReceiver(), KoinComponent {
                     result = ReminderLogResult.FAILED,
                     detailNote = "系统拦截后台启动前台服务（$errName），已立即触发多槽续链",
                     dispatchPath = TriggerEnvSnapshot.DISPATCH_FGS_BLOCKED,
-                    actualAlarmApi = alarmApi,
+                    actualAlarmApi = alarmApi ?: effectiveApi,
                     wakingAlarmAt = scheduledAt,
                     deliveryApi = TriggerEnvSnapshot.DELIVERY_FGS_BLOCKED,
                     alarmSlotIndex = alarmSlotIndex
@@ -224,7 +285,7 @@ class AlarmReceiver : BroadcastReceiver(), KoinComponent {
             }
         }
 
-        // 在广播 10 秒窗口内立即完成下一轮 4 槽闹钟续订，杜绝单次拦截导致全链死亡
-        runCatching { alarmScheduler.rescheduleNext(syncDaemonNotification = false) }
+        // 在广播 10 秒窗口内立即强制重挂下一轮 4 槽闹钟，杜绝单次拦截导致全链死亡
+        runCatching { alarmScheduler.rescheduleNext(syncDaemonNotification = false, forceReregister = true) }
     }
 }

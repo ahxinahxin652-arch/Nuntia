@@ -22,6 +22,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicBoolean
 
 enum class OverlayShowResult {
     SHOWN,
@@ -156,6 +157,7 @@ class OverlayPopupManager(private val context: Context) {
             setStroke(dp(1), Color.parseColor("#558396FF"))
         }
 
+        val tapConsumed = AtomicBoolean(false)
         val card = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             background = cardBackground
@@ -163,8 +165,12 @@ class OverlayPopupManager(private val context: Context) {
             setPadding(dp(18), dp(14), dp(18), dp(14))
             isClickable = true
             setOnClickListener {
-                dismiss(animate = true)
-                onTapDismiss()
+                // 一次性点击守卫：防止 180ms 淡出动画期间连点重入多次触发提前关闭回调
+                if (tapConsumed.compareAndSet(false, true)) {
+                    isClickable = false
+                    dismiss(animate = true)
+                    onTapDismiss()
+                }
             }
         }
 

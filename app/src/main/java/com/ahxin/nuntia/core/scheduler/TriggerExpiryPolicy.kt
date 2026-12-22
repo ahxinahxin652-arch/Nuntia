@@ -18,6 +18,33 @@ object TriggerExpiryPolicy {
     const val INEXACT_FALLBACK_EXPIRY_THRESHOLD_MS = 15L * 60L * 1000L
 
     /**
+     * 结合内存已记录 API 与当前实时精确闹钟权限真值，推断有效调度 API。
+     * 解决进程冷重启后 `lastRegisteredAlarmApi == null` 时将非精确降级态误判为 5 分钟精确阈值的问题。
+     */
+    fun resolveEffectiveAlarmApi(
+        actualAlarmApi: String?,
+        exactAlarmGranted: Boolean
+    ): String {
+        if (!actualAlarmApi.isNullOrBlank() && actualAlarmApi != TriggerEnvSnapshot.API_NONE) {
+            return actualAlarmApi
+        }
+        return if (exactAlarmGranted) {
+            TriggerEnvSnapshot.API_SET_ALARM_CLOCK
+        } else {
+            TriggerEnvSnapshot.API_SET_AND_ALLOW_WHILE_IDLE
+        }
+    }
+
+    /**
+     * 根据实际调度 API（缺失时按实时精确闹钟权限兜底）返回匹配的过期不超发阈值：
+     * 降级非精确模式放宽至 15 分钟，其余保持 5 分钟。
+     */
+    fun thresholdFor(
+        actualAlarmApi: String?,
+        exactAlarmGranted: Boolean
+    ): Long = thresholdForAlarmApi(resolveEffectiveAlarmApi(actualAlarmApi, exactAlarmGranted))
+
+    /**
      * 根据实际调度 API 返回匹配的过期不超发阈值：降级非精确模式放宽至 15 分钟，其余保持 5 分钟。
      */
     fun thresholdForAlarmApi(actualAlarmApi: String?): Long =
