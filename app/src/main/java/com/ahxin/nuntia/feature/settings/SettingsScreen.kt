@@ -18,12 +18,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.FactCheck
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material.icons.rounded.Assessment
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Bedtime
-import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Palette
@@ -243,7 +244,8 @@ fun SettingsScreen(
                     onClick = { activeSheet = SettingsSheet.VOLUME_KEY }
                 )
                 SettingsSwitchItem(
-                    title = "亮屏解锁时强弹全屏",
+                    icon = Icons.Rounded.Fullscreen,
+                    title = "解锁时强弹全屏",
                     checked = prefs.allowFullscreenWhenUnlocked,
                     onCheckedChange = viewModel::setAllowFullscreenWhenUnlocked,
                     showDivider = false
@@ -254,7 +256,7 @@ fun SettingsScreen(
             SettingsSectionTitle("权限与本地数据")
             SettingsGroupCard {
                 SettingsSwitchItem(
-                    icon = Icons.Rounded.Bolt,
+                    icon = Icons.Rounded.Shield,
                     title = "后台常驻守护",
                     checked = prefs.keepAliveServiceEnabled,
                     onCheckedChange = { enabled ->
@@ -271,8 +273,8 @@ fun SettingsScreen(
                     }
                 )
                 SettingsRowItem(
-                    icon = Icons.Rounded.Shield,
-                    title = "权限体检与保活指引",
+                    icon = Icons.AutoMirrored.Rounded.FactCheck,
+                    title = "权限与指引",
                     value = "${permStatus.readyCount}/${permStatus.totalCount}",
                     valueColor = if (permStatus.isAllReady) StatusSuccess else StatusWarning,
                     onClick = onOpenPermissions

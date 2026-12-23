@@ -656,21 +656,6 @@ private fun TodoAccordionCard(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-
-                        if (item.modeBadgeText != null && !todo.isCompleted) {
-                            val modeColor = when (todo.uiMode) {
-                                ReminderUiMode.FULLSCREEN_FLASH -> StatusWarning
-                                ReminderUiMode.TRANSIENT_OVERLAY -> MaterialTheme.colorScheme.primary
-                                ReminderUiMode.NONE -> MaterialTheme.colorScheme.onSurfaceVariant
-                            }
-                            Text(
-                                text = item.modeBadgeText,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = modeColor,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1
-                            )
-                        }
                     }
                 }
 

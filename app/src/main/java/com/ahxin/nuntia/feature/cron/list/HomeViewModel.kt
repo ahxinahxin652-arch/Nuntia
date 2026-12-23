@@ -19,13 +19,12 @@ import com.ahxin.nuntia.core.scheduler.AlarmRescheduler
 import com.ahxin.nuntia.core.scheduler.ScheduleSelfHealPolicy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 data class HomeTaskUiModel(
@@ -51,7 +50,7 @@ data class HomeUiState(
 /**
  * 首页「任务列表」ViewModel。
  *
- * @description 订阅活跃任务与全局偏好，实时驱动每秒刷新的触发倒计时，处理任务启停、跳过下一次、软删除、5 秒测试触发、全局临时暂停及预设模板快捷创建。
+ * @description 订阅活跃任务与全局偏好，采用整分钟边界对齐的冷流驱动倒计时（退后台 5 秒自动冻结零耗电、前台唤醒降频 60 倍），处理任务启停、跳过下一次、软删除、5 秒测试触发、全局临时暂停及预设模板快捷创建。
  * @author Ahxin
  * @date 2026-11-24
  */
@@ -62,22 +61,22 @@ class HomeViewModel(
     private val clock: NuntiaClock
 ) : ViewModel() {
 
-    private val ticker = MutableStateFlow(clock.nowMillis())
-
     @Volatile
     private var latestEnabledTasks: List<CronTaskEntity> = emptyList()
 
     @Volatile
     private var lastSelfHealAttemptAt: Long = 0L
 
-    init {
-        viewModelScope.launch {
-            while (isActive) {
-                val now = clock.nowMillis()
-                ticker.value = now
-                maybeTriggerSelfHeal(now)
-                delay(1_000L)
-            }
+    /**
+     * 省电冷流时钟：挂载在 SharingStarted.WhileSubscribed(5_000) 下，退后台自动冻结；
+     * 前台运行时精准对齐下一整分钟跳变边界（或近期到点自愈宽限边界），彻底消除每秒无谓重组耗电。
+     */
+    private val ticker = flow {
+        while (true) {
+            val now = clock.nowMillis()
+            emit(now)
+            maybeTriggerSelfHeal(now)
+            delay(computeNextTickDelayMs(now, latestEnabledTasks))
         }
     }
 
@@ -197,7 +196,40 @@ class HomeViewModel(
     companion object {
         private const val STALE_GRACE_MS = ScheduleSelfHealPolicy.DEFAULT_GRACE_MS
         private const val SELF_HEAL_COOLDOWN_MS = 10_000L
+        private const val MINUTE_MS = 60_000L
+        private const val BOUNDARY_PAD_MS = 150L
 
+        /**
+         * 计算下一次 UI 刷新等待毫秒数：精准对齐到下一整分钟跳变点；
+         * 若有任务正处于 0~5s 到点宽限期内，则提前在宽限期结束瞬间补检一次以触发前台自愈。
+         */
+        internal fun computeNextTickDelayMs(
+            nowMillis: Long,
+            enabledTasks: List<CronTaskEntity>
+        ): Long {
+            val msUntilNextMinute = (MINUTE_MS - (nowMillis % MINUTE_MS)) + BOUNDARY_PAD_MS
+            var minDelay = msUntilNextMinute
+            for (task in enabledTasks) {
+                val target = task.effectiveNextTriggerAt() ?: continue
+                if (target in (nowMillis - STALE_GRACE_MS)..nowMillis) {
+                    val graceEndDelay = (target + STALE_GRACE_MS - nowMillis) + BOUNDARY_PAD_MS
+                    if (graceEndDelay < minDelay) {
+                        minDelay = graceEndDelay
+                    }
+                } else if (target > nowMillis) {
+                    val remModMin = (target - nowMillis) % MINUTE_MS
+                    val nextStepDelay = (if (remModMin == 0L) MINUTE_MS else remModMin) + BOUNDARY_PAD_MS
+                    if (nextStepDelay < minDelay) {
+                        minDelay = nextStepDelay
+                    }
+                }
+            }
+            return minDelay.coerceIn(500L, MINUTE_MS + BOUNDARY_PAD_MS)
+        }
+
+        /**
+         * 格式化下一次触发倒计时（精确到分钟、不显示秒数，小于 1 分钟统一显示「1 分钟后」）。
+         */
         fun formatCountdown(
             targetMillis: Long?,
             nowMillis: Long,
@@ -210,26 +242,22 @@ class HomeViewModel(
             if (diffMs < -STALE_GRACE_MS) {
                 return if (isInexactFallback) "等待系统唤醒…" else "同步排程中…"
             }
-            if (diffMs < 1_000L) {
+            if (diffMs <= 0L) {
                 return "即将触发"
             }
-            val diffSec = diffMs / 1000L
+            // 向上取整至整分钟：1ms..60_000ms 统一显示「1 分钟后」，消除秒数跳动导致的宽度抖动
+            val totalMinutes = ((diffMs + MINUTE_MS - 1L) / MINUTE_MS).coerceAtLeast(1L)
             return when {
-                diffSec < 60L -> "${diffSec} 秒后"
-                diffSec < 3600L -> {
-                    val m = diffSec / 60L
-                    val s = diffSec % 60L
-                    if (m < 5L) "${m} 分 ${s} 秒后" else "${m} 分钟后"
-                }
-                diffSec < 86400L -> {
-                    val h = diffSec / 3600L
-                    val m = (diffSec % 3600L) / 60L
+                totalMinutes < 60L -> "${totalMinutes} 分钟后"
+                totalMinutes < 24L * 60L -> {
+                    val h = totalMinutes / 60L
+                    val m = totalMinutes % 60L
                     if (m == 0L) "${h} 小时后" else "${h} 小时 ${m} 分后"
                 }
                 else -> {
-                    val d = diffSec / 86400L
-                    val h = (diffSec % 86400L) / 3600L
-                    "${d} 天 ${h} 小时后"
+                    val d = totalMinutes / (24L * 60L)
+                    val h = (totalMinutes % (24L * 60L)) / 60L
+                    if (h == 0L) "${d} 天后" else "${d} 天 ${h} 小时后"
                 }
             }
         }

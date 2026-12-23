@@ -1,17 +1,27 @@
 package com.ahxin.nuntia.feature.cron.list
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -21,9 +31,13 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.PauseCircleOutline
+import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.PlayCircleOutline
+import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -31,6 +45,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -47,8 +62,11 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -59,12 +77,15 @@ import com.ahxin.nuntia.feature.settings.PermissionChecker
 import com.ahxin.nuntia.ui.components.LocalNuntiaSnackbarHostState
 import com.ahxin.nuntia.ui.components.NuntiaBottomSheet
 import com.ahxin.nuntia.ui.components.NuntiaTabTopBar
+import com.ahxin.nuntia.ui.theme.AnimationLevel
+import com.ahxin.nuntia.ui.theme.LocalNuntiaMotion
 import com.ahxin.nuntia.ui.theme.StatusWarning
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlin.math.roundToInt
 
 @Composable
 fun HomeScreen(
@@ -94,6 +115,14 @@ fun HomeScreen(
 
     var showPauseSheet by remember { mutableStateOf(false) }
     var actionTask by remember { mutableStateOf<HomeTaskUiModel?>(null) }
+    var revealedTaskId by remember { mutableStateOf<Long?>(null) }
+
+    // 列表开始垂直滚动时自动合起已左滑展开的频率面板
+    LaunchedEffect(listState.isScrollInProgress) {
+        if (listState.isScrollInProgress && revealedTaskId != null) {
+            revealedTaskId = null
+        }
+    }
 
     val topBarSubtitle = when {
         uiState.isLoading -> " "
@@ -217,9 +246,27 @@ fun HomeScreen(
                     items(uiState.tasks, key = { it.entity.id }) { item ->
                         MinimalTaskCard(
                             item = item,
-                            onClick = { onEditTask(item.entity.id) },
-                            onToggle = { enabled -> viewModel.toggleEnabled(item.entity.id, enabled) },
-                            onMoreClick = { actionTask = item }
+                            isFrequencyRevealed = revealedTaskId == item.entity.id,
+                            onRevealChange = { open ->
+                                revealedTaskId = if (open) item.entity.id else {
+                                    if (revealedTaskId == item.entity.id) null else revealedTaskId
+                                }
+                            },
+                            onClick = {
+                                if (revealedTaskId != null) {
+                                    revealedTaskId = null
+                                } else {
+                                    onEditTask(item.entity.id)
+                                }
+                            },
+                            onToggle = { enabled ->
+                                revealedTaskId = null
+                                viewModel.toggleEnabled(item.entity.id, enabled)
+                            },
+                            onMoreClick = {
+                                revealedTaskId = null
+                                actionTask = item
+                            }
                         )
                     }
                 }
@@ -305,81 +352,224 @@ fun HomeScreen(
     }
 }
 
+/**
+ * 极简双行任务卡片（方案 1：标题左置提醒图标 + 标题下轻胶囊倒计时 + 左滑无过冲揭示完整触发频率）。
+ */
 @Composable
 private fun MinimalTaskCard(
     item: HomeTaskUiModel,
+    isFrequencyRevealed: Boolean,
+    onRevealChange: (Boolean) -> Unit,
     onClick: () -> Unit,
     onToggle: (Boolean) -> Unit,
     onMoreClick: () -> Unit
 ) {
     val task = item.entity
-    val dotColor = when (task.uiMode) {
-        ReminderUiMode.NONE -> MaterialTheme.colorScheme.onSurfaceVariant
-        ReminderUiMode.TRANSIENT_OVERLAY -> MaterialTheme.colorScheme.primary
-        ReminderUiMode.FULLSCREEN_FLASH -> StatusWarning
-    }
-    val modeLabel = when (task.uiMode) {
-        ReminderUiMode.NONE -> "轻提示"
-        ReminderUiMode.TRANSIENT_OVERLAY -> "轻弹窗"
-        ReminderUiMode.FULLSCREEN_FLASH -> "强闹钟"
+    val motion = LocalNuntiaMotion.current
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val revealWidthPx = with(density) { 188.dp.toPx() }
+    val snapDurationMs = when (motion.level) {
+        AnimationLevel.NONE -> 0
+        AnimationLevel.FAST -> 130
+        AnimationLevel.STANDARD -> 200
     }
 
-    Row(
+    val offsetX = remember(task.id) { Animatable(0f) }
+
+    LaunchedEffect(isFrequencyRevealed) {
+        val target = if (isFrequencyRevealed) -revealWidthPx else 0f
+        if (offsetX.value != target) {
+            if (snapDurationMs == 0) {
+                offsetX.snapTo(target)
+            } else {
+                offsetX.animateTo(
+                    targetValue = target,
+                    animationSpec = tween(durationMillis = snapDurationMs, easing = FastOutSlowInEasing)
+                )
+            }
+        }
+    }
+
+    val modeIcon = when (task.uiMode) {
+        ReminderUiMode.FULLSCREEN_FLASH -> Icons.Rounded.Alarm
+        ReminderUiMode.TRANSIENT_OVERLAY -> Icons.Rounded.PictureInPictureAlt
+        ReminderUiMode.NONE -> Icons.Rounded.NotificationsNone
+    }
+    val modeTint = when {
+        !task.isEnabled -> MaterialTheme.colorScheme.onSurfaceVariant
+        task.uiMode == ReminderUiMode.FULLSCREEN_FLASH -> StatusWarning
+        task.uiMode == ReminderUiMode.TRANSIENT_OVERLAY -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    val isImminent = task.isEnabled && (
+        item.nextCountdownText == "1 分钟后" || item.nextCountdownText == "即将触发"
+        )
+    val badgeBg = when {
+        !task.isEnabled -> MaterialTheme.colorScheme.surfaceVariant
+        isImminent -> StatusWarning.copy(alpha = 0.14f)
+        else -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+    }
+    val badgeFg = when {
+        !task.isEnabled -> MaterialTheme.colorScheme.onSurfaceVariant
+        isImminent -> StatusWarning
+        else -> MaterialTheme.colorScheme.primary
+    }
+
+    val draggableState = rememberDraggableState { delta ->
+        // 严格单向钳制在 [-revealWidthPx, 0f]，左滑平滑揭示频率、向右永不越界回弹
+        val next = (offsetX.value + delta).coerceIn(-revealWidthPx, 0f)
+        if (next != offsetX.value) {
+            scope.launch { offsetX.snapTo(next) }
+        }
+    }
+
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .alpha(if (task.isEnabled) 1f else 0.55f)
+            .height(IntrinsicSize.Min)
             .clip(RoundedCornerShape(20.dp))
-            .background(MaterialTheme.colorScheme.surface)
-            .clickable(onClick = onClick)
-            .padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+        // 底层右侧：柔和触发频率展示面板（左滑揭示，完整呈现最多 2 行中文频率）
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+            border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)),
+            modifier = Modifier
+                .matchParentSize()
+                .clickable { onRevealChange(false) }
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(end = 16.dp),
+                contentAlignment = Alignment.CenterEnd
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(7.dp)
-                        .clip(CircleShape)
-                        .background(dotColor)
-                )
-                Text(
-                    text = task.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Column(
+                    modifier = Modifier.width(164.dp),
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Repeat,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(12.dp)
+                        )
+                        Text(
+                            text = "触发频率",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    Text(
+                        text = item.semanticSummary,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.Medium,
+                        textAlign = TextAlign.End,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
-            val skipPrefix = if (task.skipNext) "已跳下次 · " else ""
-            Text(
-                text = "$skipPrefix${item.nextCountdownText} · $modeLabel · ${item.semanticSummary}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
         }
 
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onMoreClick, modifier = Modifier.size(34.dp)) {
-                Icon(
-                    imageVector = Icons.Rounded.MoreHoriz,
-                    contentDescription = "更多操作",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+        // 顶层主卡片：标题左置提醒图标 + 标题下柔和倒计时微胶囊
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight()
+                .offset { IntOffset(x = offsetX.value.roundToInt(), y = 0) }
+                .clip(RoundedCornerShape(20.dp))
+                .background(MaterialTheme.colorScheme.surface)
+                .draggable(
+                    state = draggableState,
+                    orientation = Orientation.Horizontal,
+                    onDragStopped = { velocity ->
+                        val shouldOpen = velocity < -600f ||
+                            (velocity <= 600f && offsetX.value < -revealWidthPx * 0.35f)
+                        onRevealChange(shouldOpen)
+                        val target = if (shouldOpen) -revealWidthPx else 0f
+                        scope.launch {
+                            if (snapDurationMs == 0) {
+                                offsetX.snapTo(target)
+                            } else {
+                                offsetX.animateTo(
+                                    targetValue = target,
+                                    animationSpec = tween(durationMillis = snapDurationMs, easing = FastOutSlowInEasing)
+                                )
+                            }
+                        }
+                    }
+                )
+                .clickable(onClick = onClick)
+                .alpha(if (task.isEnabled) 1f else 0.55f)
+                .padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    Icon(
+                        imageVector = modeIcon,
+                        contentDescription = null,
+                        tint = modeTint,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = task.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                val skipPrefix = if (task.skipNext) "已跳下次 · " else ""
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(badgeBg)
+                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                ) {
+                    Text(
+                        text = "$skipPrefix${item.nextCountdownText}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = badgeFg,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onMoreClick, modifier = Modifier.size(34.dp)) {
+                    Icon(
+                        imageVector = Icons.Rounded.MoreHoriz,
+                        contentDescription = "更多操作",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Spacer(modifier = Modifier.width(4.dp))
+                Switch(
+                    checked = task.isEnabled,
+                    onCheckedChange = onToggle
                 )
             }
-            Spacer(modifier = Modifier.width(4.dp))
-            Switch(
-                checked = task.isEnabled,
-                onCheckedChange = onToggle
-            )
         }
     }
 }
