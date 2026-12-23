@@ -31,23 +31,14 @@ import java.time.ZonedDateTime
 import java.util.UUID
 
 /**
- * 待办编辑页快捷时间预设项。
- */
-enum class QuickTodoTimePreset {
-    ONE_HOUR_LATER,
-    TODAY_SLOT,
-    TOMORROW_MORNING,
-    TOMORROW_AFTERNOON
-}
-
-/**
  * 待办事项新建与编辑页 UI 状态模型。
  *
- * @description 对齐定时任务编辑页视觉与配置架构，默认启用单次准点提醒与「强闹钟（模式 C + 闹钟通道 + 穿透免打扰）」，并支持多条有序子任务增删勾选及完整声音与细节调优。
+ * @description 对齐定时任务编辑页视觉与配置架构，支持编辑态首帧加载门控防开关闪烁，默认启用单次准点提醒与「强闹钟（模式 C + 闹钟通道 + 穿透免打扰）」，并支持多条有序子任务增删勾选及完整声音与细节调优。
  * @author Ahxin
  * @date 2026-12-22
  */
 data class TodoEditorUiState(
+    val isLoading: Boolean = false,
     val todoId: Long = 0L,
     val uuid: String? = null,
     val title: String = "",
@@ -78,7 +69,7 @@ data class TodoEditorUiState(
     val errorMessage: String? = null
 ) {
     val canSave: Boolean
-        get() = title.isNotBlank() && !isSaving
+        get() = !isLoading && title.isNotBlank() && !isSaving
 
     val reminderStyle: ReminderStylePreset
         get() = when {
@@ -118,14 +109,23 @@ class TodoEditorViewModel(
         loadedTodoId = todoId
         if (todoId <= 0L) {
             _uiState.update {
-                it.copy(reminderAtMillis = computeDefaultNextHourMillis())
+                it.copy(
+                    isLoading = false,
+                    reminderAtMillis = computeDefaultNextHourMillis()
+                )
             }
             return
         }
+        _uiState.update { it.copy(isLoading = true) }
         viewModelScope.launch {
-            val todo = todoRepository.getById(todoId) ?: return@launch
+            val todo = todoRepository.getById(todoId)
+            if (todo == null) {
+                _uiState.update { it.copy(isLoading = false) }
+                return@launch
+            }
             _uiState.update {
                 it.copy(
+                    isLoading = false,
                     todoId = todo.id,
                     uuid = todo.uuid,
                     title = todo.title,
@@ -218,49 +218,6 @@ class TodoEditorViewModel(
                 current.reminderAtMillis
             }
             current.copy(hasReminder = enabled, reminderAtMillis = targetMillis)
-        }
-    }
-
-    fun applyQuickTimePreset(preset: QuickTodoTimePreset) {
-        val zone = clock.currentZoneId()
-        val nowZdt = Instant.ofEpochMilli(clock.nowMillis()).atZone(zone)
-        val targetZdt: ZonedDateTime = when (preset) {
-            QuickTodoTimePreset.ONE_HOUR_LATER ->
-                nowZdt.plusHours(1).withSecond(0).withNano(0)
-            QuickTodoTimePreset.TODAY_SLOT -> {
-                val afternoon = nowZdt.withHour(15).withMinute(0).withSecond(0).withNano(0)
-                val evening = nowZdt.withHour(20).withMinute(0).withSecond(0).withNano(0)
-                val lateNight = nowZdt.withHour(22).withMinute(0).withSecond(0).withNano(0)
-                when {
-                    nowZdt.plusMinutes(15).isBefore(afternoon) -> afternoon
-                    nowZdt.plusMinutes(15).isBefore(evening) -> evening
-                    nowZdt.plusMinutes(10).isBefore(lateNight) -> lateNight
-                    else -> nowZdt.plusDays(1).withHour(9).withMinute(0).withSecond(0).withNano(0)
-                }
-            }
-            QuickTodoTimePreset.TOMORROW_MORNING ->
-                nowZdt.plusDays(1).withHour(8).withMinute(0).withSecond(0).withNano(0)
-            QuickTodoTimePreset.TOMORROW_AFTERNOON ->
-                nowZdt.plusDays(1).withHour(14).withMinute(0).withSecond(0).withNano(0)
-        }
-        _uiState.update {
-            it.copy(
-                hasReminder = true,
-                reminderAtMillis = targetZdt.toInstant().toEpochMilli()
-            )
-        }
-    }
-
-    fun todaySlotLabel(): String {
-        val nowZdt = Instant.ofEpochMilli(clock.nowMillis()).atZone(clock.currentZoneId())
-        val afternoon = nowZdt.withHour(15).withMinute(0).withSecond(0).withNano(0)
-        val evening = nowZdt.withHour(20).withMinute(0).withSecond(0).withNano(0)
-        val lateNight = nowZdt.withHour(22).withMinute(0).withSecond(0).withNano(0)
-        return when {
-            nowZdt.plusMinutes(15).isBefore(afternoon) -> "今天 15:00"
-            nowZdt.plusMinutes(15).isBefore(evening) -> "今晚 20:00"
-            nowZdt.plusMinutes(10).isBefore(lateNight) -> "今晚 22:00"
-            else -> "明早 09:00"
         }
     }
 

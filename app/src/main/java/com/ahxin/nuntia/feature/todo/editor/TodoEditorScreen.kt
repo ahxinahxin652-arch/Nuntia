@@ -34,8 +34,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.AccessTime
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.CalendarToday
@@ -48,6 +48,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DisplayMode
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -84,6 +85,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ahxin.nuntia.core.database.AudioChannel
 import com.ahxin.nuntia.core.database.AudioType
@@ -105,8 +107,8 @@ import com.ahxin.nuntia.ui.theme.StatusSuccess
 import com.ahxin.nuntia.ui.theme.StatusWarning
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
+import java.time.DayOfWeek
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
@@ -114,9 +116,8 @@ private enum class TodoEditorSheet {
     AUDIO, VIBRATION, CHANNEL, FINITE_REPEAT, POPUP_DURATION, ALARM_TIMEOUT
 }
 
-private val DATE_PICKER_DISPLAY_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd")
+private val DATE_PICKER_DISPLAY_FMT = DateTimeFormatter.ofPattern("yyyy年MM月dd日")
 private val TIME_PICKER_DISPLAY_FMT = DateTimeFormatter.ofPattern("HH:mm")
-private val FULL_PREVIEW_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
 
 /**
  * 待办事项新建与编辑页面。
@@ -158,6 +159,7 @@ fun TodoEditorScreen(
 
     val zone = viewModel.currentZoneId()
     val nowMs = viewModel.nowMillis()
+    val isHydrating = todoId > 0L && (state.isLoading || state.todoId != todoId)
     val targetZdt = remember(state.reminderAtMillis, zone) {
         Instant.ofEpochMilli(state.reminderAtMillis).atZone(zone)
     }
@@ -226,6 +228,15 @@ fun TodoEditorScreen(
             )
         }
     ) { innerPadding ->
+        if (isHydrating) {
+            // 编辑已有待办加载 Room 数据前保持干净背景占位，杜绝开关先开后关与表单塌缩闪烁
+            Spacer(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            )
+            return@Scaffold
+        }
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -327,32 +338,22 @@ fun TodoEditorScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // 2. 单次时间设置卡片（与定时任务编辑页「定时规则」卡片同级同构）
+            // 2. 极简瑞士大字号时刻卡片（大号可点击时刻胶囊 + 相对倒计时 + 日期选择条）
             SettingsGroupCard {
                 Column(
                     modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "时间设置",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            if (!state.hasReminder) {
-                                Text(
-                                    text = "未开启提醒时间，将作为随时查看的纯核对清单",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(top = 4.dp)
-                                )
-                            }
-                        }
+                        Text(
+                            text = "提醒时间",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                         Switch(
                             checked = state.hasReminder,
                             onCheckedChange = viewModel::setHasReminder
@@ -364,97 +365,142 @@ fun TodoEditorScreen(
                         enter = expandEnter,
                         exit = expandExit
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            // 2x2 快捷时间胶囊（参考 TaskEditorScreen 快捷构建布局）
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    QuickTimePill(
-                                        text = "1 小时后",
-                                        modifier = Modifier.weight(1f),
-                                        onClick = { viewModel.applyQuickTimePreset(QuickTodoTimePreset.ONE_HOUR_LATER) }
-                                    )
-                                    QuickTimePill(
-                                        text = viewModel.todaySlotLabel(),
-                                        modifier = Modifier.weight(1f),
-                                        onClick = { viewModel.applyQuickTimePreset(QuickTodoTimePreset.TODAY_SLOT) }
-                                    )
-                                }
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    QuickTimePill(
-                                        text = "明早 08:00",
-                                        modifier = Modifier.weight(1f),
-                                        onClick = { viewModel.applyQuickTimePreset(QuickTodoTimePreset.TOMORROW_MORNING) }
-                                    )
-                                    QuickTimePill(
-                                        text = "明天 14:00",
-                                        modifier = Modifier.weight(1f),
-                                        onClick = { viewModel.applyQuickTimePreset(QuickTodoTimePreset.TOMORROW_AFTERNOON) }
-                                    )
-                                }
-                            }
+                        val isFuture = state.reminderAtMillis > nowMs
+                        val relativePillText = if (isFuture) {
+                            formatRelativeFuture(state.reminderAtMillis - nowMs)
+                        } else {
+                            "所选时间已过"
+                        }
+                        val relativePillBg = if (isFuture) {
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                        } else {
+                            StatusWarning.copy(alpha = 0.14f)
+                        }
+                        val relativePillFg = if (isFuture) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            StatusWarning
+                        }
 
-                            // 日期 + 时分直选双胶囊按钮
-                            val dateDayHint = when (targetZdt.toLocalDate()) {
-                                today -> "今天"
-                                today.plusDays(1) -> "明天"
-                                today.plusDays(2) -> "后天"
-                                today.minusDays(1) -> "昨天"
-                                else -> null
+                        val dateDayHint = when (targetZdt.toLocalDate()) {
+                            today -> "今天"
+                            today.plusDays(1) -> "明天"
+                            today.plusDays(2) -> "后天"
+                            today.minusDays(1) -> "昨天"
+                            else -> null
+                        }
+                        val weekHint = formatChineseWeekday(targetZdt.dayOfWeek)
+                        val dateSubHint = buildString {
+                            append(" · ")
+                            append(weekHint)
+                            if (dateDayHint != null) {
+                                append(" · ")
+                                append(dateDayHint)
                             }
-                            val dateLabel = buildString {
-                                append(targetZdt.format(DATE_PICKER_DISPLAY_FMT))
-                                if (dateDayHint != null) append(" ($dateDayHint)")
-                            }
+                        }
 
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            // 主视觉行：大号可点击时刻胶囊（轻底色 + 细边框 + 右箭头传达可点击） + 相对状态胶囊
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                DateTimeSelectorButton(
-                                    icon = Icons.Rounded.CalendarToday,
-                                    label = dateLabel,
-                                    modifier = Modifier.weight(1.3f),
-                                    onClick = { showDatePicker = true }
-                                )
-                                DateTimeSelectorButton(
-                                    icon = Icons.Rounded.AccessTime,
-                                    label = targetZdt.format(TIME_PICKER_DISPLAY_FMT),
-                                    modifier = Modifier.weight(0.9f),
-                                    onClick = { showTimePicker = true }
-                                )
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
+                                        .border(
+                                            width = 0.8.dp,
+                                            color = MaterialTheme.colorScheme.outlineVariant,
+                                            shape = RoundedCornerShape(16.dp)
+                                        )
+                                        .clickable { showTimePicker = true }
+                                        .padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = targetZdt.format(TIME_PICKER_DISPLAY_FMT),
+                                        fontSize = 36.sp,
+                                        lineHeight = 40.sp,
+                                        letterSpacing = (-0.5).sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                        contentDescription = "修改时刻",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(relativePillBg)
+                                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                                ) {
+                                    Text(
+                                        text = relativePillText,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Medium,
+                                        color = relativePillFg,
+                                        maxLines = 1
+                                    )
+                                }
                             }
 
-                            // 触发时刻状态预览条
-                            val isFuture = state.reminderAtMillis > nowMs
-                            val previewBg = if (isFuture) {
-                                StatusSuccess.copy(alpha = 0.09f)
-                            } else {
-                                StatusWarning.copy(alpha = 0.13f)
-                            }
-                            val previewFg = if (isFuture) StatusSuccess else StatusWarning
-
-                            Column(
+                            // 日期选择条（同质感可点击容器）
+                            Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(previewBg)
-                                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                                    .defaultMinSize(minHeight = 44.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
+                                    .border(
+                                        width = 0.8.dp,
+                                        color = MaterialTheme.colorScheme.outlineVariant,
+                                        shape = RoundedCornerShape(14.dp)
+                                    )
+                                    .clickable { showDatePicker = true }
+                                    .padding(horizontal = 14.dp, vertical = 11.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text(
-                                    text = if (isFuture) {
-                                        "✓ 单次准点提醒（到期仅触发一次）"
-                                    } else {
-                                        "⚠ 所选时间已过，保存后将归入「已逾期」"
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = previewFg,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Text(
-                                    text = "设定时刻：${targetZdt.format(FULL_PREVIEW_FMT)}",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(top = 2.dp)
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.CalendarToday,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = targetZdt.format(DATE_PICKER_DISPLAY_FMT),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1
+                                    )
+                                    Text(
+                                        text = dateSubHint,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                    contentDescription = "修改日期",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
                         }
@@ -607,7 +653,8 @@ fun TodoEditorScreen(
                 .toEpochMilli()
         }
         val datePickerState = rememberDatePickerState(
-            initialSelectedDateMillis = initialUtcMillis
+            initialSelectedDateMillis = initialUtcMillis,
+            initialDisplayMode = DisplayMode.Picker
         )
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
@@ -627,7 +674,10 @@ fun TodoEditorScreen(
                 }
             }
         ) {
-            DatePicker(state = datePickerState)
+            DatePicker(
+                state = datePickerState,
+                showModeToggle = false
+            )
         }
     }
 
@@ -903,42 +953,29 @@ private fun EditorSubtaskRow(
     }
 }
 
-@Composable
-private fun DateTimeSelectorButton(
-    icon: ImageVector,
-    label: String,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    Row(
-        modifier = modifier
-            .defaultMinSize(minHeight = 44.dp)
-            .clip(RoundedCornerShape(13.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .border(
-                width = 0.8.dp,
-                color = MaterialTheme.colorScheme.outlineVariant,
-                shape = RoundedCornerShape(13.dp)
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(17.dp)
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+private fun formatChineseWeekday(dayOfWeek: DayOfWeek): String = when (dayOfWeek) {
+    DayOfWeek.MONDAY -> "周一"
+    DayOfWeek.TUESDAY -> "周二"
+    DayOfWeek.WEDNESDAY -> "周三"
+    DayOfWeek.THURSDAY -> "周四"
+    DayOfWeek.FRIDAY -> "周五"
+    DayOfWeek.SATURDAY -> "周六"
+    DayOfWeek.SUNDAY -> "周日"
+}
+
+private fun formatRelativeFuture(deltaMs: Long): String {
+    val totalMinutes = (deltaMs / 60_000L).coerceAtLeast(1L)
+    return when {
+        totalMinutes < 60L -> "${totalMinutes} 分钟后"
+        totalMinutes < 24L * 60L -> {
+            val h = totalMinutes / 60L
+            val m = totalMinutes % 60L
+            if (m == 0L) "${h} 小时后" else "${h} 小时 ${m} 分后"
+        }
+        else -> {
+            val d = totalMinutes / (24L * 60L)
+            "${d} 天后"
+        }
     }
 }
 
