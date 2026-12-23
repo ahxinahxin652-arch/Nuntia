@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.Flow
  */
 class TaskRepository(
     private val taskDao: CronTaskDao,
+    private val todoDao: TodoDao,
     private val prefsRepo: UserPreferencesRepository,
     private val clock: NuntiaClock,
     private val cronValidator: CronValidator,
@@ -210,8 +211,9 @@ class TaskRepository(
 
     suspend fun exportBackupJson(): String {
         val tasks = taskDao.getAllActiveTasks()
+        val todos = todoDao.getAllActiveTodos()
         val prefs = prefsRepo.getSnapshot()
-        return backupManager.exportToJson(tasks, prefs, clock.nowMillis())
+        return backupManager.exportToJson(tasks, prefs, clock.nowMillis(), todos)
     }
 
     suspend fun importBackupJson(rawJson: String): Result<Int> {
@@ -230,6 +232,17 @@ class TaskRepository(
             }
             importedCount++
         }
+        for (todoDto in payload.todos) {
+            if (todoDto.title.isBlank()) continue
+            val existingTodo = todoDao.getByUuid(todoDto.uuid)
+            val todoEntity = todoDto.toEntity(existingId = existingTodo?.id ?: 0L, nowMillis = now)
+            if (existingTodo == null) {
+                todoDao.insert(todoEntity)
+            } else {
+                todoDao.update(todoEntity)
+            }
+            importedCount++
+        }
         payload.preferences?.let {
             prefsRepo.applyRestoredPreferences(it.toUserPreferences())
         }
@@ -238,7 +251,10 @@ class TaskRepository(
     }
 
     suspend fun cleanupOrphanAudio(): Int {
-        val refs = taskDao.getReferencedCustomAudioPaths().toSet()
+        val refs = (
+            taskDao.getReferencedCustomAudioPaths() +
+                todoDao.getReferencedCustomAudioPaths()
+            ).toSet()
         return audioFileManager.cleanupOrphans(refs)
     }
 }

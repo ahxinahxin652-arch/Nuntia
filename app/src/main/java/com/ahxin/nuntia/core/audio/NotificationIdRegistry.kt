@@ -1,12 +1,13 @@
 package com.ahxin.nuntia.core.audio
 
+import com.ahxin.nuntia.core.database.ReminderSourceType
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * 任务提醒通知 ID 递增分配与跨重启防碰撞注册表。
+ * 任务与待办提醒通知 ID 递增分配与跨重启防碰撞注册表。
  *
- * @description 为每条提醒任务分配跨进程重启不碰撞的全新通知 ID 与恒定任务 Tag（`nuntia_task_<id>`），配合 NotificationManager.activeNotifications 实测清理残留旧通知，彻底解决进程被系统清理重启后 ID 归零引发的横幅被吞与跨任务通知覆盖问题。
+ * @description 为周期任务与单次待办分别维护命名空间隔离的恒定通知 Tag（`nuntia_task_<id>` / `nuntia_todo_<id>`）与跨进程重启不碰撞的递增通知 ID，配合 NotificationManager.activeNotifications 实测清旧。
  * @author Ahxin
  * @date 2026-11-24
  */
@@ -25,26 +26,42 @@ class NotificationIdRegistry(initialSeed: Int = defaultTimeBasedSeed()) {
         }
 
         /**
-         * 生成与 taskId 一一对应的固定通知 Tag，供跨进程重启后通过 activeNotifications 精确检索并清理旧通知。
+         * 生成与周期任务 taskId 一一对应的固定通知 Tag。
          */
         fun notificationTagForTask(taskId: Long): String = "nuntia_task_$taskId"
+
+        /**
+         * 按提醒来源与业务 ID 生成命名空间隔离的固定通知 Tag，防止 cronId=1 与 todoId=1 互相误清通知。
+         */
+        fun notificationTag(sourceType: ReminderSourceType, itemId: Long): String = when (sourceType) {
+            ReminderSourceType.CRON_TASK -> notificationTagForTask(itemId)
+            ReminderSourceType.TODO_ITEM -> "nuntia_todo_$itemId"
+        }
     }
 
     private val sequence = AtomicInteger(initialSeed)
-    private val lastIdByTask = ConcurrentHashMap<Long, Int>()
+    private val lastIdByCompositeKey = ConcurrentHashMap<String, Int>()
 
     /**
-     * 为指定 [taskId] 分配全新通知 ID，并返回 `(进程内记录的上次旧 ID, 本次全新 ID)`。
+     * 为指定周期任务 [taskId] 分配全新通知 ID，并返回 `(进程内记录的上次旧 ID, 本次全新 ID)`。
      */
-    fun allocateNextForTask(taskId: Long): Pair<Int?, Int> {
+    fun allocateNextForTask(taskId: Long): Pair<Int?, Int> =
+        allocateNext(ReminderSourceType.CRON_TASK, taskId)
+
+    /**
+     * 按来源 [sourceType] 与业务主键 [itemId] 分配全新通知 ID。
+     */
+    fun allocateNext(sourceType: ReminderSourceType, itemId: Long): Pair<Int?, Int> {
         var nextId = sequence.incrementAndGet()
         if (nextId >= Int.MAX_VALUE - 1_000) {
             sequence.set(MIN_DYNAMIC_SEED)
             nextId = sequence.incrementAndGet()
         }
-        val previousId = lastIdByTask.put(taskId, nextId)
+        val key = "${sourceType.name}_$itemId"
+        val previousId = lastIdByCompositeKey.put(key, nextId)
         return previousId to nextId
     }
 
-    fun clearTask(taskId: Long): Int? = lastIdByTask.remove(taskId)
+    fun clearTask(taskId: Long): Int? =
+        lastIdByCompositeKey.remove("${ReminderSourceType.CRON_TASK.name}_$taskId")
 }

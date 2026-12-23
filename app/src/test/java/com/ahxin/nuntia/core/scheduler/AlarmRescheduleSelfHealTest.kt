@@ -264,4 +264,48 @@ class AlarmRescheduleSelfHealTest {
             )
         )
     }
+
+    @Test
+    fun `pending one-shot Todo triggers self-heal and generates expired MISSED audit`() {
+        // Cold restart with 0 Cron tasks and 1 pending Todo must self-heal
+        val coldRestartTodo = ScheduleSelfHealPolicy.evaluateSelfHealNeeded(
+            enabledTasks = emptyList(),
+            nowMillis = now,
+            lastRegisteredAlarmApi = null,
+            exactAlarmGranted = true,
+            pendingOneShotTriggers = listOf(now + 300_000L)
+        )
+        assertEquals(SelfHealReason.UNREGISTERED_ALARM_API, coldRestartTodo)
+
+        // Overdue exact Todo past 5s grace triggers stale self-heal
+        val staleTodo = ScheduleSelfHealPolicy.evaluateSelfHealNeeded(
+            enabledTasks = emptyList(),
+            nowMillis = now,
+            lastRegisteredAlarmApi = TriggerEnvSnapshot.API_SET_ALARM_CLOCK,
+            exactAlarmGranted = true,
+            graceMs = 5_000L,
+            pendingOneShotTriggers = listOf(now - 12_000L)
+        )
+        assertEquals(SelfHealReason.TASK_STALE_EXACT_GRACE_EXCEEDED, staleTodo)
+
+        // Expired Todo (>5m) generates MISSED audit
+        val expiredTodo = com.ahxin.nuntia.core.database.TodoItemEntity(
+            id = 7L,
+            title = "取身份证",
+            reminderAt = now - 8 * 60_000L,
+            reminderFired = false,
+            isCompleted = false
+        )
+        val audit = ScheduleSelfHealPolicy.buildPendingTodoMissedAudit(
+            todo = expiredTodo,
+            nowMillis = now,
+            zoneId = zone,
+            sourcePrefix = "看门狗巡检发现"
+        )
+        org.junit.Assert.assertNotNull(audit)
+        assertEquals("[待办] 取身份证", audit!!.taskTitle)
+        assertEquals(expiredTodo.reminderAt, audit.scheduledAt)
+        assertTrue(audit.detailNote.contains("看门狗巡检发现"))
+        assertTrue(audit.detailNote.contains("已错过1 次提醒"))
+    }
 }

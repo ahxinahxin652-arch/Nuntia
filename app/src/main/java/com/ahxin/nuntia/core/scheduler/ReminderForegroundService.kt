@@ -25,7 +25,11 @@ import com.ahxin.nuntia.core.database.CronTaskEntity
 import com.ahxin.nuntia.core.database.LogRepository
 import com.ahxin.nuntia.core.database.PopupDismissMode
 import com.ahxin.nuntia.core.database.ReminderLogResult
+import com.ahxin.nuntia.core.database.ReminderSourceType
 import com.ahxin.nuntia.core.database.ReminderUiMode
+import com.ahxin.nuntia.core.database.TodoDao
+import com.ahxin.nuntia.core.database.TodoItemEntity
+import com.ahxin.nuntia.core.database.TodoRepository
 import com.ahxin.nuntia.core.database.VibrationPattern
 import com.ahxin.nuntia.core.datastore.UserPreferencesRepository
 import com.ahxin.nuntia.core.diagnostics.TriggerEnvSnapshot
@@ -73,10 +77,13 @@ class ReminderForegroundService : Service() {
         const val ACTION_SNOOZE = "com.ahxin.nuntia.service.SNOOZE"
         const val ACTION_MUTE_AUDIO = "com.ahxin.nuntia.service.MUTE_AUDIO"
         const val ACTION_OVERLAY_EARLY_DISMISS = "com.ahxin.nuntia.service.OVERLAY_EARLY_DISMISS"
+        const val ACTION_COMPLETE_TODO = "com.ahxin.nuntia.service.COMPLETE_TODO"
 
         const val EXTRA_SCHEDULED_AT = "extra_scheduled_at"
         const val EXTRA_TEST_TASK_ID = "extra_test_task_id"
+        const val EXTRA_TEST_TODO_ID = "extra_test_todo_id"
         const val EXTRA_TASK_ID = "extra_task_id"
+        const val EXTRA_TODO_ID = "extra_todo_id"
         const val EXTRA_DISPATCH_PATH = "extra_dispatch_path"
         const val EXTRA_ALARM_API = "extra_alarm_api"
         const val EXTRA_ALARM_SLOT_INDEX = "extra_alarm_slot_index"
@@ -99,10 +106,11 @@ class ReminderForegroundService : Service() {
             scheduledAt: Long,
             testTaskId: Long?,
             alarmApi: String? = null,
-            alarmSlotIndex: Int? = null
+            alarmSlotIndex: Int? = null,
+            testTodoId: Long? = null
         ): Boolean {
             val instance = activeInstance ?: return false
-            instance.onHotAlarmTrigger(scheduledAt, testTaskId, TriggerEnvSnapshot.DISPATCH_HOT, alarmApi, alarmSlotIndex)
+            instance.onHotAlarmTrigger(scheduledAt, testTaskId, TriggerEnvSnapshot.DISPATCH_HOT, alarmApi, alarmSlotIndex, testTodoId)
             return true
         }
 
@@ -122,6 +130,17 @@ class ReminderForegroundService : Service() {
             val instance = activeInstance ?: return false
             instance.requestMuteActiveAudio()
             return true
+        }
+
+        fun dispatchCompleteActiveTodoIfAlive(): Boolean {
+            val instance = activeInstance ?: return false
+            instance.requestCompleteActiveTodo(targetTodoId = null)
+            return true
+        }
+
+        fun dispatchCompleteTodoIfAlive(todoId: Long): Boolean {
+            val instance = activeInstance ?: return false
+            return instance.requestCompleteActiveTodoIfMatching(todoId)
         }
 
         /**
@@ -150,6 +169,8 @@ class ReminderForegroundService : Service() {
     }
 
     private val taskDao: CronTaskDao by inject()
+    private val todoDao: TodoDao by inject()
+    private val todoRepository: TodoRepository by inject()
     private val logRepository: LogRepository by inject()
     private val prefsRepo: UserPreferencesRepository by inject()
     private val alarmScheduler: AlarmScheduler by inject()
@@ -225,12 +246,18 @@ class ReminderForegroundService : Service() {
             ACTION_TRIGGER_DUE -> {
                 val scheduledAt = intent.getLongExtra(EXTRA_SCHEDULED_AT, clock.nowMillis())
                 val testTaskId = intent.getLongExtra(EXTRA_TEST_TASK_ID, -1L).takeIf { it > 0L }
+                val testTodoId = intent.getLongExtra(EXTRA_TEST_TODO_ID, -1L).takeIf { it > 0L }
                 val dispatchPath = intent.getStringExtra(EXTRA_DISPATCH_PATH) ?: TriggerEnvSnapshot.DISPATCH_COLD
                 val alarmApi = intent.getStringExtra(EXTRA_ALARM_API)
                 val alarmSlotIndex = intent.getIntExtra(EXTRA_ALARM_SLOT_INDEX, -1).takeIf { it >= 0 }
                 // onHotAlarmTrigger 内部同步获取服务自身 WakeLock 后再释放广播交接锁，确保零空窗
-                onHotAlarmTrigger(scheduledAt, testTaskId, dispatchPath, alarmApi, alarmSlotIndex)
+                onHotAlarmTrigger(scheduledAt, testTaskId, dispatchPath, alarmApi, alarmSlotIndex, testTodoId)
                 AlarmWakeLockBridge.release()
+            }
+            ACTION_COMPLETE_TODO -> {
+                AlarmWakeLockBridge.release()
+                val todoId = intent.getLongExtra(EXTRA_TODO_ID, -1L).takeIf { it > 0L }
+                requestCompleteActiveTodo(targetTodoId = todoId)
             }
             ACTION_DISMISS -> {
                 AlarmWakeLockBridge.release()
@@ -264,6 +291,7 @@ class ReminderForegroundService : Service() {
             AlarmWakeLockBridge.release()
             val scheduledAt = intent.getLongExtra(EXTRA_SCHEDULED_AT, clock.nowMillis())
             val testTaskId = intent.getLongExtra(EXTRA_TEST_TASK_ID, -1L).takeIf { it > 0L }
+            val testTodoId = intent.getLongExtra(EXTRA_TEST_TODO_ID, -1L).takeIf { it > 0L }
             val alarmApi = intent.getStringExtra(EXTRA_ALARM_API)
             val alarmSlotIndex = intent.getIntExtra(EXTRA_ALARM_SLOT_INDEX, -1).takeIf { it >= 0 }
             serviceScope.launch(Dispatchers.IO) {
@@ -273,7 +301,8 @@ class ReminderForegroundService : Service() {
                         testTaskId = testTaskId,
                         alarmApi = alarmApi,
                         alarmSlotIndex = alarmSlotIndex,
-                        reasonSummary = "startForegroundRejected"
+                        reasonSummary = "startForegroundRejected",
+                        testTodoId = testTodoId
                     )
                 } finally {
                     releaseWakeLock()
@@ -303,6 +332,21 @@ class ReminderForegroundService : Service() {
         alertStateHolder.markMuted()
     }
 
+    private fun requestCompleteActiveTodoIfMatching(todoId: Long): Boolean {
+        val current = queueManager.currentActive()
+        if (current == null || current.sourceType != ReminderSourceType.TODO_ITEM || current.taskId != todoId) {
+            return false
+        }
+        requestCompleteActiveTodo(targetTodoId = todoId)
+        return true
+    }
+
+    private fun requestCompleteActiveTodo(targetTodoId: Long?) {
+        serviceScope.launch(Dispatchers.IO) {
+            handleCompleteTodoAction(targetTodoId = targetTodoId, expectedToken = null)
+        }
+    }
+
     private fun onColdSyncDaemon() {
         serviceScope.launch(Dispatchers.IO) {
             if (queueManager.isIdle()) {
@@ -327,13 +371,14 @@ class ReminderForegroundService : Service() {
         testTaskId: Long?,
         dispatchPath: String,
         alarmApi: String?,
-        alarmSlotIndex: Int?
+        alarmSlotIndex: Int?,
+        testTodoId: Long? = null
     ) {
         acquireWakeLock()
         serviceScope.launch(Dispatchers.IO) {
             try {
                 triggerMutex.withLock {
-                    handleDueTrigger(scheduledAt, testTaskId, dispatchPath, alarmApi, alarmSlotIndex)
+                    handleDueTrigger(scheduledAt, testTaskId, dispatchPath, alarmApi, alarmSlotIndex, testTodoId)
                 }
             } catch (_: Throwable) {
                 settleIfIdle()
@@ -370,27 +415,83 @@ class ReminderForegroundService : Service() {
         wakeLock = null
     }
 
+    private data class DueDispatchCandidate(
+        val carrierTask: CronTaskEntity,
+        val scheduledAt: Long,
+        val snapshotJson: String?,
+        val sourceType: ReminderSourceType
+    )
+
+    private fun logDisplayTitle(rawTitle: String, sourceType: ReminderSourceType): String =
+        if (sourceType == ReminderSourceType.TODO_ITEM) "[待办] $rawTitle" else rawTitle
+
+    private suspend fun recordExecutionLog(
+        itemId: Long,
+        rawTitle: String,
+        sourceType: ReminderSourceType,
+        scheduledAt: Long,
+        triggeredAt: Long,
+        result: ReminderLogResult,
+        detailNote: String?,
+        envSnapshotJson: String?
+    ) {
+        logRepository.recordLog(
+            taskId = if (sourceType == ReminderSourceType.CRON_TASK) itemId else null,
+            todoId = if (sourceType == ReminderSourceType.TODO_ITEM) itemId else null,
+            sourceType = sourceType,
+            taskTitle = logDisplayTitle(rawTitle, sourceType),
+            scheduledAt = scheduledAt,
+            triggeredAt = triggeredAt,
+            result = result,
+            detailNote = detailNote,
+            envSnapshotJson = envSnapshotJson
+        )
+    }
+
     private suspend fun handleDueTrigger(
         fallbackScheduledAt: Long,
         testTaskId: Long?,
         dispatchPath: String,
         alarmApi: String?,
-        alarmSlotIndex: Int?
+        alarmSlotIndex: Int?,
+        testTodoId: Long? = null
     ) {
         val now = clock.nowMillis()
-        if (testTaskId != null) {
-            val task = taskDao.getById(testTaskId)
-            if (task != null) {
+        if (testTodoId != null) {
+            val todo = todoDao.getById(testTodoId)
+            if (todo != null) {
                 val snapshotJson = collectSnapshotJson(dispatchPath, alarmApi, fallbackScheduledAt, alarmSlotIndex)
-                enqueueTask(
-                    task = task,
+                enqueueCandidate(
+                    carrierTask = todo.toAudioCarrierTask(),
+                    sourceType = ReminderSourceType.TODO_ITEM,
                     scheduledAt = fallbackScheduledAt,
                     triggeredAt = now,
                     isTestTrigger = true,
                     dispatchPath = dispatchPath,
                     envSnapshotJson = snapshotJson
                 )
-            } else {
+            }
+            if (queueManager.isIdle()) {
+                settleIfIdle()
+            }
+            return
+        }
+
+        if (testTaskId != null) {
+            val task = taskDao.getById(testTaskId)
+            if (task != null) {
+                val snapshotJson = collectSnapshotJson(dispatchPath, alarmApi, fallbackScheduledAt, alarmSlotIndex)
+                enqueueCandidate(
+                    carrierTask = task,
+                    sourceType = ReminderSourceType.CRON_TASK,
+                    scheduledAt = fallbackScheduledAt,
+                    triggeredAt = now,
+                    isTestTrigger = true,
+                    dispatchPath = dispatchPath,
+                    envSnapshotJson = snapshotJson
+                )
+            }
+            if (queueManager.isIdle()) {
                 settleIfIdle()
             }
             return
@@ -400,11 +501,12 @@ class ReminderForegroundService : Service() {
         val policy = prefs.toScheduleWindowPolicy(now)
         val zone = clock.currentZoneId()
         val enabledTasks = taskDao.getEnabledTasks()
+        val pendingTodos = todoDao.getPendingReminderTodos()
         val exactGranted = alarmScheduler.canScheduleExactAlarms()
         val expiryThresholdMs = TriggerExpiryPolicy.thresholdFor(alarmApi, exactGranted)
         val thresholdMins = TriggerExpiryPolicy.thresholdMinutes(expiryThresholdMs)
 
-        val dueEntries = mutableListOf<Triple<CronTaskEntity, Long, String?>>()
+        val dueEntries = mutableListOf<DueDispatchCandidate>()
 
         for (task in enabledTasks) {
             val isSnoozeDue = task.snoozedUntil != null && task.snoozedUntil <= now + DUE_TOLERANCE_MS
@@ -433,9 +535,10 @@ class ReminderForegroundService : Service() {
             // 超过动态过期阈值（精确态 5m / 非精确降级态 15m）：按不超发策略跳过补发，写入 MISSED 日志并续订下一周期
             if (TriggerExpiryPolicy.isExpired(scheduled, now, expiryThresholdMs)) {
                 val delaySec = ((now - scheduled) / 1000L).coerceAtLeast(0L)
-                logRepository.recordLog(
-                    taskId = task.id,
-                    taskTitle = task.title,
+                recordExecutionLog(
+                    itemId = task.id,
+                    rawTitle = task.title,
+                    sourceType = ReminderSourceType.CRON_TASK,
                     scheduledAt = scheduled,
                     triggeredAt = now,
                     result = ReminderLogResult.MISSED,
@@ -448,7 +551,83 @@ class ReminderForegroundService : Service() {
                 continue
             }
 
-            dueEntries.add(Triple(task, scheduled, snapshotJson))
+            dueEntries.add(
+                DueDispatchCandidate(
+                    carrierTask = task,
+                    scheduledAt = scheduled,
+                    snapshotJson = snapshotJson,
+                    sourceType = ReminderSourceType.CRON_TASK
+                )
+            )
+        }
+
+        val inGlobalPause = policy.globalPauseUntilMillis != null && now < policy.globalPauseUntilMillis
+        val inGlobalDnd = policy.dndEnabled && CronTriggerCalculator.isInDnd(
+            Instant.ofEpochMilli(now).atZone(zone),
+            policy.dndStartMinute,
+            policy.dndEndMinute
+        )
+
+        for (todo in pendingTodos) {
+            val remindAt = todo.effectivePendingTriggerAt() ?: continue
+            if (remindAt > now + DUE_TOLERANCE_MS) continue
+
+            val snapshotJson = collectSnapshotJson(dispatchPath, alarmApi, fallbackScheduledAt, alarmSlotIndex)
+            // 单次待办先标记已消费触发，避免过去时间戳重复抢占槽位；isCompleted 保持 false 供用户显式完成或显示在已逾期分组
+            todoDao.updateReminderFired(todo.id, true, now)
+
+            if (TriggerExpiryPolicy.isExpired(remindAt, now, expiryThresholdMs)) {
+                val delaySec = ((now - remindAt) / 1000L).coerceAtLeast(0L)
+                recordExecutionLog(
+                    itemId = todo.id,
+                    rawTitle = todo.title,
+                    sourceType = ReminderSourceType.TODO_ITEM,
+                    scheduledAt = remindAt,
+                    triggeredAt = now,
+                    result = ReminderLogResult.MISSED,
+                    detailNote = "延迟超过 ${thresholdMins} 分钟（+${delaySec}s），按不超发策略跳过补发，待办已转入逾期清单",
+                    envSnapshotJson = attachDeliveryApi(
+                        snapshotJson,
+                        TriggerEnvSnapshot.deliveryApiForExpiredThreshold(expiryThresholdMs)
+                    )
+                )
+                continue
+            }
+
+            if (!todo.bypassDnd && (inGlobalPause || inGlobalDnd)) {
+                val reason = if (inGlobalPause) {
+                    "全局临时暂停期间降级为留存通知（带一键已完成按钮）"
+                } else {
+                    "全局睡眠免打扰时段降级为留存通知（带一键已完成按钮）"
+                }
+                notificationHelper.postReminderBanner(
+                    taskId = todo.id,
+                    title = todo.title,
+                    content = todo.buildSubtaskSummaryText().ifBlank { "单次待办已到期" },
+                    timeoutAfterMs = null,
+                    sourceType = ReminderSourceType.TODO_ITEM
+                )
+                recordExecutionLog(
+                    itemId = todo.id,
+                    rawTitle = todo.title,
+                    sourceType = ReminderSourceType.TODO_ITEM,
+                    scheduledAt = remindAt,
+                    triggeredAt = now,
+                    result = ReminderLogResult.DEGRADED,
+                    detailNote = reason,
+                    envSnapshotJson = attachDeliveryApi(snapshotJson, TriggerEnvSnapshot.DELIVERY_NOTIFICATION_BANNER)
+                )
+                continue
+            }
+
+            dueEntries.add(
+                DueDispatchCandidate(
+                    carrierTask = todo.toAudioCarrierTask(),
+                    scheduledAt = remindAt,
+                    snapshotJson = snapshotJson,
+                    sourceType = ReminderSourceType.TODO_ITEM
+                )
+            )
         }
 
         alarmScheduler.rescheduleNext(syncDaemonNotification = false, forceReregister = true)
@@ -458,23 +637,27 @@ class ReminderForegroundService : Service() {
             return
         }
 
-        val sortedBatch = dueEntries.sortedByDescending { (task, _, _) ->
-            when (task.uiMode) {
+        val sortedBatch = dueEntries.sortedByDescending { candidate ->
+            when (candidate.carrierTask.uiMode) {
                 ReminderUiMode.FULLSCREEN_FLASH -> 3
                 ReminderUiMode.TRANSIENT_OVERLAY -> 2
                 ReminderUiMode.NONE -> 1
             }
         }
 
-        for ((task, scheduledAt, snapshotJson) in sortedBatch) {
-            enqueueTask(
-                task = task,
-                scheduledAt = scheduledAt,
+        for (candidate in sortedBatch) {
+            enqueueCandidate(
+                carrierTask = candidate.carrierTask,
+                sourceType = candidate.sourceType,
+                scheduledAt = candidate.scheduledAt,
                 triggeredAt = now,
                 isTestTrigger = false,
                 dispatchPath = dispatchPath,
-                envSnapshotJson = snapshotJson
+                envSnapshotJson = candidate.snapshotJson
             )
+        }
+        if (queueManager.isIdle()) {
+            settleIfIdle()
         }
     }
 
@@ -501,8 +684,9 @@ class ReminderForegroundService : Service() {
             ?: snapshotJson
     }
 
-    private suspend fun enqueueTask(
-        task: CronTaskEntity,
+    private suspend fun enqueueCandidate(
+        carrierTask: CronTaskEntity,
+        sourceType: ReminderSourceType,
         scheduledAt: Long,
         triggeredAt: Long,
         isTestTrigger: Boolean,
@@ -513,50 +697,53 @@ class ReminderForegroundService : Service() {
         if (!isTestTrigger && callStateDetector.isInCallOrCommunication()) {
             when (prefs.callConflictPolicy) {
                 CallConflictPolicy.SKIP -> {
-                    logRepository.recordLog(
-                        taskId = task.id,
-                        taskTitle = task.title,
+                    recordExecutionLog(
+                        itemId = carrierTask.id,
+                        rawTitle = carrierTask.title,
+                        sourceType = sourceType,
                         scheduledAt = scheduledAt,
                         triggeredAt = triggeredAt,
                         result = ReminderLogResult.SKIPPED,
                         detailNote = "通话或语音会议中，按设置静默跳过",
                         envSnapshotJson = attachDeliveryApi(envSnapshotJson, TriggerEnvSnapshot.DELIVERY_SKIPPED_IN_CALL)
                     )
-                    settleIfIdle()
                     return
                 }
                 CallConflictPolicy.VIBRATE_ONLY -> {
                     vibratorCompat.vibrateOnce(VibrationPattern.SHORT)
+                    val summarySuffix = if (carrierTask.content.isBlank()) "" else "：${carrierTask.content}"
                     notificationHelper.postReminderBanner(
-                        taskId = task.id,
-                        title = task.title,
-                        content = "通话中降级轻震：${task.content}"
+                        taskId = carrierTask.id,
+                        title = carrierTask.title,
+                        content = "通话中降级轻震$summarySuffix",
+                        sourceType = sourceType
                     )
-                    logRepository.recordLog(
-                        taskId = task.id,
-                        taskTitle = task.title,
+                    recordExecutionLog(
+                        itemId = carrierTask.id,
+                        rawTitle = carrierTask.title,
+                        sourceType = sourceType,
                         scheduledAt = scheduledAt,
                         triggeredAt = triggeredAt,
                         result = ReminderLogResult.DEGRADED,
                         detailNote = "通话/会议中自动降级为仅轻震 + 横幅提示",
                         envSnapshotJson = attachDeliveryApi(envSnapshotJson, TriggerEnvSnapshot.DELIVERY_CALL_VIBRATE_BANNER)
                     )
-                    settleIfIdle()
                     return
                 }
             }
         }
 
         val queued = QueuedReminder(
-            taskId = task.id,
-            title = task.title,
-            content = task.content,
-            uiMode = task.uiMode,
+            taskId = carrierTask.id,
+            title = carrierTask.title,
+            content = carrierTask.content,
+            uiMode = carrierTask.uiMode,
             scheduledAt = scheduledAt,
             triggeredAt = triggeredAt,
             isTestTrigger = isTestTrigger,
             dispatchPath = dispatchPath,
-            envSnapshotJson = envSnapshotJson
+            envSnapshotJson = envSnapshotJson,
+            sourceType = sourceType
         )
 
         when (val decision = queueManager.enqueue(queued)) {
@@ -565,11 +752,17 @@ class ReminderForegroundService : Service() {
             )
             is QueueEnqueueDecision.Enqueued -> Unit
             is QueueEnqueueDecision.DowngradeToSilentNotification -> {
-                notificationHelper.postReminderBanner(task.id, task.title, task.content)
+                notificationHelper.postReminderBanner(
+                    taskId = carrierTask.id,
+                    title = carrierTask.title,
+                    content = carrierTask.content,
+                    sourceType = sourceType
+                )
                 if (!isTestTrigger) {
-                    logRepository.recordLog(
-                        taskId = task.id,
-                        taskTitle = task.title,
+                    recordExecutionLog(
+                        itemId = carrierTask.id,
+                        rawTitle = carrierTask.title,
+                        sourceType = sourceType,
                         scheduledAt = scheduledAt,
                         triggeredAt = triggeredAt,
                         result = ReminderLogResult.DEGRADED,
@@ -613,8 +806,19 @@ class ReminderForegroundService : Service() {
         val item = lease.item
         val job = serviceScope.launch(Dispatchers.IO) {
             try {
-                val task = taskDao.getById(item.taskId)
-                if (task == null) {
+                val resolvedPair: Pair<CronTaskEntity, List<com.ahxin.nuntia.core.database.TodoSubtask>>? =
+                    if (item.sourceType == ReminderSourceType.TODO_ITEM) {
+                        val todo = todoDao.getById(item.taskId)
+                        if (todo == null || (todo.isCompleted && !item.isTestTrigger)) {
+                            null
+                        } else {
+                            todo.toAudioCarrierTask() to todo.parseSubtasks()
+                        }
+                    } else {
+                        taskDao.getById(item.taskId)?.let { it to emptyList() }
+                    }
+
+                if (resolvedPair == null) {
                     val claimed = queueManager.tryClaimActiveCompletion(token)
                     if (claimed != null) {
                         withContext(NonCancellable) {
@@ -623,6 +827,8 @@ class ReminderForegroundService : Service() {
                     }
                     return@launch
                 }
+
+                val (task, todoSubtasks) = resolvedPair
                 activeTaskEntity = task
                 activeQueuedItem = item
 
@@ -637,7 +843,7 @@ class ReminderForegroundService : Service() {
                     ReminderUiMode.NONE -> {
                         var modeAOutcome: Pair<String?, String>? = null
                         val completed = withTimeoutOrNull(FINITE_EXECUTION_WATCHDOG_MS) {
-                            modeAOutcome = executeModeA(task)
+                            modeAOutcome = executeModeA(task, item.sourceType)
                             true
                         }
                         if (completed == null) audioEngine.stopAll()
@@ -657,9 +863,10 @@ class ReminderForegroundService : Service() {
                                         else -> "模式 A 提醒完成"
                                     }
                                     val deliveryApi = outcome?.second ?: TriggerEnvSnapshot.DELIVERY_FAILED
-                                    logRepository.recordLog(
-                                        taskId = task.id,
-                                        taskTitle = task.title,
+                                    recordExecutionLog(
+                                        itemId = task.id,
+                                        rawTitle = task.title,
+                                        sourceType = item.sourceType,
                                         scheduledAt = item.scheduledAt,
                                         triggeredAt = item.triggeredAt,
                                         result = result,
@@ -674,7 +881,7 @@ class ReminderForegroundService : Service() {
                     ReminderUiMode.TRANSIENT_OVERLAY -> {
                         var modeBOutcome: Triple<String?, String?, String>? = null
                         val completed = withTimeoutOrNull(FINITE_EXECUTION_WATCHDOG_MS) {
-                            modeBOutcome = executeModeB(task, token)
+                            modeBOutcome = executeModeB(task, token, item.sourceType)
                             true
                         }
                         if (completed == null) {
@@ -688,9 +895,10 @@ class ReminderForegroundService : Service() {
                                 if (completed != null && outcome != null) {
                                     recordModeBLog(task, item, outcome.first, outcome.second, outcome.third)
                                 } else if (!item.isTestTrigger) {
-                                    logRepository.recordLog(
-                                        taskId = task.id,
-                                        taskTitle = task.title,
+                                    recordExecutionLog(
+                                        itemId = task.id,
+                                        rawTitle = task.title,
+                                        sourceType = item.sourceType,
                                         scheduledAt = item.scheduledAt,
                                         triggeredAt = item.triggeredAt,
                                         result = ReminderLogResult.FAILED,
@@ -703,7 +911,7 @@ class ReminderForegroundService : Service() {
                         }
                     }
                     ReminderUiMode.FULLSCREEN_FLASH -> {
-                        executeModeC(task, item, token)
+                        executeModeC(task, item, token, todoSubtasks)
                     }
                 }
             } catch (ce: CancellationException) {
@@ -716,9 +924,10 @@ class ReminderForegroundService : Service() {
                         audioEngine.stopAll()
                         if (!item.isTestTrigger) {
                             runCatching {
-                                logRepository.recordLog(
-                                    taskId = item.taskId,
-                                    taskTitle = item.title,
+                                recordExecutionLog(
+                                    itemId = item.taskId,
+                                    rawTitle = item.title,
+                                    sourceType = item.sourceType,
                                     scheduledAt = item.scheduledAt,
                                     triggeredAt = item.triggeredAt,
                                     result = ReminderLogResult.FAILED,
@@ -735,14 +944,18 @@ class ReminderForegroundService : Service() {
         bindExecutionJob(token, job)
     }
 
-    private suspend fun executeModeA(task: CronTaskEntity): Pair<String?, String> {
-        // 模式 A 开启通知时：先清旧条 + ROM 缓冲 + 新 ID 弹出顶部横幅，仅保留最新 1 条
+    private suspend fun executeModeA(
+        task: CronTaskEntity,
+        sourceType: ReminderSourceType
+    ): Pair<String?, String> {
+        // 模式 A 开启通知时：先清旧条 + ROM 缓冲 + 新 ID 弹出顶部横幅，仅保留最新 1 条（待办来源自动附带「✓ 已完成」按钮）
         val deliveryApi = if (task.showSilentNotification) {
             notificationHelper.postReminderBanner(
                 taskId = task.id,
                 title = task.title,
                 content = task.content,
-                timeoutAfterMs = null
+                timeoutAfterMs = null,
+                sourceType = sourceType
             )
             TriggerEnvSnapshot.DELIVERY_NOTIFICATION_BANNER
         } else {
@@ -756,14 +969,21 @@ class ReminderForegroundService : Service() {
 
     private suspend fun executeModeB(
         task: CronTaskEntity,
-        executionToken: Long
+        executionToken: Long,
+        sourceType: ReminderSourceType
     ): Triple<String?, String?, String> {
         val motionSpec = com.ahxin.nuntia.ui.theme.NuntiaMotionSpec.fromLevel(prefsRepo.getSnapshot().animationLevel)
+        val completeCallback: (() -> Unit)? = if (sourceType == ReminderSourceType.TODO_ITEM) {
+            { handleTodoOverlayComplete(expectedToken = executionToken, todoId = task.id) }
+        } else {
+            null
+        }
         val showResult = overlayPopupManager.showOverlay(
             title = task.title,
             content = task.content,
             fadeInMs = motionSpec.overlayFadeInMs,
-            onTapDismiss = { handleOverlayEarlyDismiss(expectedToken = executionToken) }
+            onTapDismiss = { handleOverlayEarlyDismiss(expectedToken = executionToken) },
+            onCompleteAction = completeCallback
         )
 
         var degradedNote: String? = null
@@ -777,7 +997,8 @@ class ReminderForegroundService : Service() {
                     taskId = task.id,
                     title = task.title,
                     content = task.content,
-                    timeoutAfterMs = null
+                    timeoutAfterMs = null,
+                    sourceType = sourceType
                 )
                 degradedNote = "锁屏/息屏态不强亮屏，降级为通知提示"
                 deliveryApi = TriggerEnvSnapshot.DELIVERY_NOTIFICATION_LOCKSCREEN_DEGRADED
@@ -788,7 +1009,8 @@ class ReminderForegroundService : Service() {
                     taskId = task.id,
                     title = task.title,
                     content = task.content,
-                    timeoutAfterMs = null
+                    timeoutAfterMs = null,
+                    sourceType = sourceType
                 )
                 degradedNote = "未授予悬浮窗权限或系统安全窗口临时限制，已降级为留存横幅通知"
                 deliveryApi = TriggerEnvSnapshot.DELIVERY_NOTIFICATION_OVERLAY_DEGRADED
@@ -798,7 +1020,8 @@ class ReminderForegroundService : Service() {
                     taskId = task.id,
                     title = task.title,
                     content = task.content,
-                    timeoutAfterMs = null
+                    timeoutAfterMs = null,
+                    sourceType = sourceType
                 )
                 degradedNote = "系统悬浮窗挂载异常（${showResult.errorType}），已降级为留存横幅通知"
                 deliveryApi = TriggerEnvSnapshot.deliveryApiForOverlayError(showResult.errorType)
@@ -847,9 +1070,10 @@ class ReminderForegroundService : Service() {
             degradedNote != null -> ReminderLogResult.DEGRADED
             else -> ReminderLogResult.AUTO_COMPLETED
         }
-        logRepository.recordLog(
-            taskId = task.id,
-            taskTitle = task.title,
+        recordExecutionLog(
+            itemId = task.id,
+            rawTitle = task.title,
+            sourceType = item.sourceType,
             scheduledAt = item.scheduledAt,
             triggeredAt = item.triggeredAt,
             result = result,
@@ -867,9 +1091,10 @@ class ReminderForegroundService : Service() {
         serviceScope.launch(Dispatchers.IO) {
             withContext(NonCancellable) {
                 if (!item.isTestTrigger) {
-                    logRepository.recordLog(
-                        taskId = item.taskId,
-                        taskTitle = item.title,
+                    recordExecutionLog(
+                        itemId = item.taskId,
+                        rawTitle = item.title,
+                        sourceType = item.sourceType,
                         scheduledAt = item.scheduledAt,
                         triggeredAt = item.triggeredAt,
                         result = ReminderLogResult.USER_DISMISSED,
@@ -882,9 +1107,41 @@ class ReminderForegroundService : Service() {
         }
     }
 
-    private suspend fun executeModeC(task: CronTaskEntity, item: QueuedReminder, executionToken: Long) {
+    private fun handleTodoOverlayComplete(expectedToken: Long?, todoId: Long) {
+        val claimed = queueManager.tryClaimActiveCompletion(expectedToken) ?: return
+        val item = claimed.item
+        overlayPopupManager.dismiss(animate = true)
+        audioEngine.stopAll()
+        cancelExecutionJobForToken(claimed.token)
+        serviceScope.launch(Dispatchers.IO) {
+            withContext(NonCancellable) {
+                todoRepository.completeTodoAndAllSubtasks(todoId)
+                if (!item.isTestTrigger) {
+                    recordExecutionLog(
+                        itemId = item.taskId,
+                        rawTitle = item.title,
+                        sourceType = ReminderSourceType.TODO_ITEM,
+                        scheduledAt = item.scheduledAt,
+                        triggeredAt = item.triggeredAt,
+                        result = ReminderLogResult.USER_DISMISSED,
+                        detailNote = "模式 B 轻弹窗一键标记已完成（含全部子任务）",
+                        envSnapshotJson = attachDeliveryApi(item.envSnapshotJson, TriggerEnvSnapshot.DELIVERY_WINDOW_MANAGER_OVERLAY)
+                    )
+                }
+                advanceClaimedQueue(claimed.token, withGap = true)
+            }
+        }
+    }
+
+    private suspend fun executeModeC(
+        task: CronTaskEntity,
+        item: QueuedReminder,
+        executionToken: Long,
+        todoSubtasks: List<com.ahxin.nuntia.core.database.TodoSubtask> = emptyList()
+    ) {
         val prefs = prefsRepo.getSnapshot()
-        val canSnooze = task.snoozeCount < task.maxSnoozeCount
+        val isTodo = item.sourceType == ReminderSourceType.TODO_ITEM
+        val canSnooze = !isTodo && task.snoozeCount < task.maxSnoozeCount
 
         alertStateHolder.show(
             ActiveFullscreenAlert(
@@ -894,11 +1151,13 @@ class ReminderForegroundService : Service() {
                 startedAtMillis = clock.nowMillis(),
                 timeoutDurationMs = task.autoStopTimeoutMs,
                 snoozeDurationMs = task.snoozeDurationMs,
-                currentSnoozeCount = task.snoozeCount,
-                maxSnoozeCount = task.maxSnoozeCount,
+                currentSnoozeCount = if (isTodo) 0 else task.snoozeCount,
+                maxSnoozeCount = if (isTodo) 0 else task.maxSnoozeCount,
                 dismissGestureType = prefs.dismissGestureType,
                 reduceFlashMotion = prefs.reduceFlashMotion,
-                volumeKeyAction = prefs.volumeKeyAction
+                volumeKeyAction = prefs.volumeKeyAction,
+                sourceType = item.sourceType,
+                todoSubtasks = todoSubtasks
             )
         )
 
@@ -923,7 +1182,8 @@ class ReminderForegroundService : Service() {
             taskId = task.id,
             title = task.title,
             content = task.content,
-            canSnooze = canSnooze
+            canSnooze = canSnooze,
+            sourceType = item.sourceType
         )
 
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
@@ -975,10 +1235,24 @@ class ReminderForegroundService : Service() {
             notificationHelper.cancelFullscreenAlertNotification()
 
             if (!item.isTestTrigger) {
-                taskDao.updateSnoozeState(item.taskId, null, 0, clock.nowMillis())
-                logRepository.recordLog(
-                    taskId = item.taskId,
-                    taskTitle = item.title,
+                if (item.sourceType == ReminderSourceType.TODO_ITEM) {
+                    // 待办强闹钟超时未处理时，不自动勾选完成，留存一条带「✓ 已完成」按钮的通知横幅，并保持列表「已逾期」高亮
+                    if (result == ReminderLogResult.TIMEOUT) {
+                        notificationHelper.postReminderBanner(
+                            taskId = item.taskId,
+                            title = item.title,
+                            content = item.content.ifBlank { "强提醒已超时停止，完成后请点击下方按钮归档" },
+                            timeoutAfterMs = null,
+                            sourceType = ReminderSourceType.TODO_ITEM
+                        )
+                    }
+                } else {
+                    taskDao.updateSnoozeState(item.taskId, null, 0, clock.nowMillis())
+                }
+                recordExecutionLog(
+                    itemId = item.taskId,
+                    rawTitle = item.title,
+                    sourceType = item.sourceType,
                     scheduledAt = item.scheduledAt,
                     triggeredAt = item.triggeredAt,
                     result = result,
@@ -990,7 +1264,50 @@ class ReminderForegroundService : Service() {
         }
     }
 
+    private suspend fun handleCompleteTodoAction(
+        targetTodoId: Long?,
+        expectedToken: Long?
+    ) {
+        val activePeek = queueManager.currentActive() ?: return
+        if (activePeek.sourceType != ReminderSourceType.TODO_ITEM) return
+        if (targetTodoId != null && activePeek.taskId != targetTodoId) return
+
+        val claimed = queueManager.tryClaimActiveCompletion(expectedToken) ?: return
+        val item = claimed.item
+        val deliveryApi = activeFullscreenDeliveryApi ?: when (item.uiMode) {
+            ReminderUiMode.TRANSIENT_OVERLAY -> TriggerEnvSnapshot.DELIVERY_WINDOW_MANAGER_OVERLAY
+            ReminderUiMode.NONE -> TriggerEnvSnapshot.DELIVERY_NOTIFICATION_BANNER
+            ReminderUiMode.FULLSCREEN_FLASH -> TriggerEnvSnapshot.DELIVERY_FULLSCREEN_INTENT
+        }
+        val degradedNote = activeFullscreenDegradedNote
+        cancelExecutionJobForToken(claimed.token)
+
+        withContext(NonCancellable) {
+            overlayPopupManager.dismiss(animate = false)
+            audioEngine.stopAll()
+            alertStateHolder.clear()
+            notificationHelper.cancelFullscreenAlertNotification()
+
+            todoRepository.completeTodoAndAllSubtasks(item.taskId)
+            if (!item.isTestTrigger) {
+                recordExecutionLog(
+                    itemId = item.taskId,
+                    rawTitle = item.title,
+                    sourceType = ReminderSourceType.TODO_ITEM,
+                    scheduledAt = item.scheduledAt,
+                    triggeredAt = item.triggeredAt,
+                    result = ReminderLogResult.USER_DISMISSED,
+                    detailNote = mergeModeCDetailNote("待办提醒已一键标记完成（含全部子任务）", degradedNote),
+                    envSnapshotJson = attachDeliveryApi(item.envSnapshotJson, deliveryApi)
+                )
+            }
+            advanceClaimedQueue(claimed.token, withGap = false)
+        }
+    }
+
     private suspend fun handleSnoozeAction() {
+        val activePeek = queueManager.currentActive() ?: return
+        if (activePeek.sourceType == ReminderSourceType.TODO_ITEM) return
         val claimed = queueManager.tryClaimActiveCompletion(expectedToken = null) ?: return
         val item = claimed.item
         val taskSnapshot = activeTaskEntity
@@ -1106,16 +1423,21 @@ class ReminderForegroundService : Service() {
         }
 
         val enabledTasks = taskDao.getEnabledTasks()
-        if (enabledTasks.isEmpty()) {
-            return "当前暂无开启中的定时任务"
+        val pendingTodos = todoDao.getPendingReminderTodos()
+        if (enabledTasks.isEmpty() && pendingTodos.isEmpty()) {
+            return "当前暂无待触发的提醒任务"
         }
 
-        val earliest = enabledTasks
-            .mapNotNull { t -> t.effectiveNextTriggerAt()?.let { ts -> t to ts } }
-            .minByOrNull { it.second }
-            ?: return "共 ${enabledTasks.size} 项任务已就绪"
+        val taskCandidates = enabledTasks.mapNotNull { t ->
+            t.effectiveNextTriggerAt()?.let { ts -> t.title to ts }
+        }
+        val todoCandidates = pendingTodos.mapNotNull { td ->
+            td.effectivePendingTriggerAt()?.let { ts -> "[待办] ${td.title}" to ts }
+        }
+        val earliest = (taskCandidates + todoCandidates).minByOrNull { it.second }
+            ?: return "共 ${enabledTasks.size + pendingTodos.size} 项提醒已就绪"
 
-        val (nextTask, triggerAt) = earliest
+        val (nextTitle, triggerAt) = earliest
         val targetZdt = Instant.ofEpochMilli(triggerAt).atZone(zone)
         val today = LocalDate.now(zone)
         val timeText = when (targetZdt.toLocalDate()) {
@@ -1123,7 +1445,7 @@ class ReminderForegroundService : Service() {
             today.plusDays(1) -> "明天 ${targetZdt.format(TIME_FMT)}"
             else -> targetZdt.format(DATE_TIME_FMT)
         }
-        return "下次：${nextTask.title} · $timeText"
+        return "下次：$nextTitle · $timeText"
     }
 
     override fun onDestroy() {

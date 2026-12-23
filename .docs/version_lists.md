@@ -4,6 +4,25 @@
 
 ---
 
+## v2.0.0（2026-12-23）· 大迭代
+### 新增（Added）
+- **全新独立「待办（Todo）」核心业务模块（`TodoScreen` / `TodoViewModel` / `TodoEditorScreen` / `TodoEditorViewModel`）**：
+  - **时间紧迫度分组与平滑折叠子任务清单**：替代底部中置 Tab 占位页，按「已逾期 / 今天 / 即将到来 / 随时清单 / 已完成」自动归类并提供顶部快捷筛选胶囊；点击待办卡片平滑展开/收起子任务手风琴（遵循 `LocalNuntiaMotion` 顶部锚点过渡动画与稳定键值缓冲，消除滚屏抽搐），子任务采用 46dp 独立圆角行与 8dp 物理防误触间距；
+  - **父子级联完成、子任务全满自动归入与一键撤销**：勾选父待办一键完成全部子任务；逐项勾选完成名下所有子任务（`N/N`）时自动将父待办归入「已完成」并解除待触发闹钟；底部 Snackbar 支持误触一键「撤销」精确恢复快照；
+  - **对齐定时任务体系的待办编辑页（默认强闹钟 + 保留完整声音与细节）**：包含标题与防误触子任务录入、单次提醒时间设置（支持 2×2 快捷时间胶囊、日期/24h 时间选择器及无提醒纯清单开关）、三档可视化提醒方式（面向重要单次事项**默认选中「强闹钟」**）以及完整「声音与细节」配置与「保存并 5 秒后测试」。
+- **通知栏 / 轻弹窗 / 强闹钟三端唯一「✓ 已完成」闭环与共享全屏强提醒界面（`FullscreenAlertScreen` / `OverlayPopupManager` / `NotificationHelper` / `ReminderActionReceiver`）**：
+  - 待办提醒在通知栏横幅、模式 B 原生悬浮轻弹窗与模式 C 全屏强闹钟三处触点统一仅提供单一「✓ 已完成」操作按钮（无稍后提醒按钮），点击或右滑/长按后立即停音并一键完成该待办及全部子任务；
+  - 模式 C 强闹钟与定时任务共享同一 `FullscreenAlertScreen` 组件，针对待办在标题下方展示宽间距子任务清单，并将底部防误触手势轨道切换为翡翠绿「标记已完成」；超时未处理时自动留存带「✓ 已完成」按钮的通知横幅并保持列表「已逾期」提示。
+- **Room v3 无损数据库迁移与 JSON 备份 Schema v2（`TodoItemEntity` / `NuntiaDatabase.MIGRATION_2_3` / `BackupManager`）**：
+  - 新增 `todo_items` 表并为 `reminder_logs` 扩展 `todo_id` 与 `source_type` 字段；离线 JSON 导入导出升级至 `schemaVersion = 2`（包含待办及全部子任务状态，且完全向后兼容 v1 备份文件），并实现任务与待办双表联合孤儿自定义音频回收。
+
+### 优化（Changed）
+- **全局 4 槽闹钟引擎与常驻守护通知融合单次待办调度（`AlarmSlotPlanner` / `AlarmScheduler` / `ScheduleSelfHealPolicy` / `ReminderForegroundService` / `FallbackReminderDeliverer`）**：
+  - 将待触发单次待办纳入全局 4 槽 `setAlarmClock()` 最小堆归并预埋、断链自愈、过期不超发 `MISSED` 审计、FGS 受限有声保底横幅及 `JobScheduler` 30 分钟看门狗巡检；常驻守护通知副标题自动比较周期任务与单次待办展示全局最近一次触发时刻；
+  - `NotificationIdRegistry` 引入 `ReminderSourceType` 命名空间隔离（`nuntia_task_<id>` 与 `nuntia_todo_<id>`），彻底杜绝相同主键 ID 下定时任务与待办通知相互覆盖或误取消。
+
+---
+
 ## v1.5.0（2026-12-22）· 中迭代
 ### 新增（Added）
 - **跨组件零空窗冷启动 WakeLock 交接与 `startForeground` 拒绝安全兜底（`AlarmWakeLockBridge` / `FallbackReminderDeliverer`）**：

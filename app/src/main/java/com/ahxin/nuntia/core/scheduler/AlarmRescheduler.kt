@@ -14,4 +14,5 @@ interface AlarmRescheduler {
     ): Boolean
     fun isInexactFallbackActive(): Boolean = false
     fun scheduleTestTrigger(taskId: Long, delayMs: Long = 5_000L): Boolean
+    fun scheduleTodoTestTrigger(todoId: Long, delayMs: Long = 5_000L): Boolean = false
 }

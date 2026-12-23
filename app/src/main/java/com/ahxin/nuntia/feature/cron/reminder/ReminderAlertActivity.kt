@@ -12,6 +12,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import com.ahxin.nuntia.core.database.ReminderSourceType
 import com.ahxin.nuntia.core.database.VolumeKeyAction
 import com.ahxin.nuntia.core.scheduler.ReminderAlertStateHolder
 import com.ahxin.nuntia.core.scheduler.ReminderForegroundService
@@ -56,7 +57,8 @@ class ReminderAlertActivity : ComponentActivity() {
                     FullscreenAlertScreen(
                         alert = alert,
                         onDismiss = { sendServiceAction(ReminderForegroundService.ACTION_DISMISS) },
-                        onSnooze = { sendServiceAction(ReminderForegroundService.ACTION_SNOOZE) }
+                        onSnooze = { sendServiceAction(ReminderForegroundService.ACTION_SNOOZE) },
+                        onCompleteTodo = { sendServiceAction(ReminderForegroundService.ACTION_COMPLETE_TODO) }
                     )
                 }
             }
@@ -81,9 +83,14 @@ class ReminderAlertActivity : ComponentActivity() {
         if (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
             val alert = alertStateHolder.activeAlert.value
             if (alert != null) {
-                when (alert.volumeKeyAction) {
-                    VolumeKeyAction.MUTE_ONLY -> sendServiceAction(ReminderForegroundService.ACTION_MUTE_AUDIO)
-                    VolumeKeyAction.SNOOZE -> sendServiceAction(ReminderForegroundService.ACTION_SNOOZE)
+                // 待办强闹钟无稍后提醒动作，实体音量键统一作为快速静音使用
+                if (alert.sourceType == ReminderSourceType.TODO_ITEM) {
+                    sendServiceAction(ReminderForegroundService.ACTION_MUTE_AUDIO)
+                } else {
+                    when (alert.volumeKeyAction) {
+                        VolumeKeyAction.MUTE_ONLY -> sendServiceAction(ReminderForegroundService.ACTION_MUTE_AUDIO)
+                        VolumeKeyAction.SNOOZE -> sendServiceAction(ReminderForegroundService.ACTION_SNOOZE)
+                    }
                 }
                 return true
             }
@@ -96,6 +103,7 @@ class ReminderAlertActivity : ComponentActivity() {
             ReminderForegroundService.ACTION_DISMISS -> ReminderForegroundService.dispatchDismissIfAlive()
             ReminderForegroundService.ACTION_SNOOZE -> ReminderForegroundService.dispatchSnoozeIfAlive()
             ReminderForegroundService.ACTION_MUTE_AUDIO -> ReminderForegroundService.dispatchMuteIfAlive()
+            ReminderForegroundService.ACTION_COMPLETE_TODO -> ReminderForegroundService.dispatchCompleteActiveTodoIfAlive()
             else -> false
         }
         if (handledInProcess) return

@@ -50,7 +50,8 @@ class OverlayPopupManager(private val context: Context) {
         title: String,
         content: String,
         fadeInMs: Long = 200L,
-        onTapDismiss: () -> Unit
+        onTapDismiss: () -> Unit,
+        onCompleteAction: (() -> Unit)? = null
     ): OverlayShowResult = withContext(Dispatchers.Main.immediate) {
         val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
         val km = context.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
@@ -63,7 +64,7 @@ class OverlayPopupManager(private val context: Context) {
 
         removeViewImmediateInternal()
 
-        val rootView = buildNativeCardView(title, content, onTapDismiss)
+        val rootView = buildNativeCardView(title, content, onTapDismiss, onCompleteAction)
         val layoutType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
         } else {
@@ -146,7 +147,8 @@ class OverlayPopupManager(private val context: Context) {
     private fun buildNativeCardView(
         title: String,
         content: String,
-        onTapDismiss: () -> Unit
+        onTapDismiss: () -> Unit,
+        onCompleteAction: (() -> Unit)? = null
     ): View {
         val container = FrameLayout(context).apply {
             setPadding(dp(16), dp(8), dp(16), dp(8))
@@ -165,18 +167,22 @@ class OverlayPopupManager(private val context: Context) {
             background = cardBackground
             elevation = dp(10).toFloat()
             setPadding(dp(18), dp(14), dp(18), dp(14))
-            isClickable = true
-            setOnClickListener {
-                // 一次性点击守卫：防止 180ms 淡出动画期间连点重入多次触发提前关闭回调
-                if (tapConsumed.compareAndSet(false, true)) {
-                    isClickable = false
-                    dismiss(animate = true)
-                    onTapDismiss()
+            // 待办提醒轻弹窗仅通过专属「✓ 已完成」按钮触发闭环；常规周期任务保持轻触整卡关闭
+            if (onCompleteAction == null) {
+                isClickable = true
+                setOnClickListener {
+                    if (tapConsumed.compareAndSet(false, true)) {
+                        isClickable = false
+                        dismiss(animate = true)
+                        onTapDismiss()
+                    }
                 }
+            } else {
+                isClickable = false
             }
         }
 
-        // 顶部标题行：指示圆点 + 标题 + 轻触关闭提示
+        // 顶部标题行：指示圆点 + 标题 + （周期任务轻触关闭提示 / 待办单一「✓ 已完成」胶囊按钮）
         val headerRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -206,13 +212,44 @@ class OverlayPopupManager(private val context: Context) {
             LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         )
 
-        val hintView = TextView(context).apply {
-            text = "轻触关闭"
-            setTextColor(Color.parseColor("#B8C4FF"))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-            setPadding(dp(10), 0, 0, 0)
+        if (onCompleteAction != null) {
+            val completePillBg = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(999).toFloat()
+                setColor(Color.parseColor("#34D399"))
+            }
+            val completeBtn = TextView(context).apply {
+                text = "✓ 已完成"
+                setTextColor(Color.parseColor("#0C1647"))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                setTypeface(null, Typeface.BOLD)
+                background = completePillBg
+                setPadding(dp(12), dp(6), dp(12), dp(6))
+                isClickable = true
+                setOnClickListener {
+                    if (tapConsumed.compareAndSet(false, true)) {
+                        isClickable = false
+                        dismiss(animate = true)
+                        onCompleteAction()
+                    }
+                }
+            }
+            headerRow.addView(
+                completeBtn,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { marginStart = dp(10) }
+            )
+        } else {
+            val hintView = TextView(context).apply {
+                text = "轻触关闭"
+                setTextColor(Color.parseColor("#B8C4FF"))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                setPadding(dp(10), 0, 0, 0)
+            }
+            headerRow.addView(hintView)
         }
-        headerRow.addView(hintView)
 
         card.addView(
             headerRow,

@@ -51,7 +51,13 @@ data class ReminderLogEntity(
     val detailNote: String? = null,
 
     @ColumnInfo(name = "env_snapshot")
-    val envSnapshot: String? = null
+    val envSnapshot: String? = null,
+
+    @ColumnInfo(name = "todo_id")
+    val todoId: Long? = null,
+
+    @ColumnInfo(name = "source_type", defaultValue = "'CRON_TASK'")
+    val sourceType: ReminderSourceType = ReminderSourceType.CRON_TASK
 ) {
     val delayMs: Long
         get() = (triggeredAt - scheduledAt).coerceAtLeast(0L)

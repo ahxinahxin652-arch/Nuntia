@@ -83,7 +83,9 @@ class LogRepository(
         actualAlarmApi: String? = null,
         wakingAlarmAt: Long? = null,
         deliveryApi: String? = null,
-        alarmSlotIndex: Int? = null
+        alarmSlotIndex: Int? = null,
+        todoId: Long? = null,
+        sourceType: ReminderSourceType = ReminderSourceType.CRON_TASK
     ) {
         val collector = snapshotCollector
         val resolvedSnapshotJson = envSnapshotJson ?: if (collector != null && dispatchPath != null) {
@@ -102,13 +104,15 @@ class LogRepository(
 
         logDao.insert(
             ReminderLogEntity(
-                taskId = taskId,
+                taskId = if (sourceType == ReminderSourceType.CRON_TASK) taskId else null,
                 taskTitleSnapshot = taskTitle,
                 scheduledAt = scheduledAt,
                 triggeredAt = triggeredAt,
                 result = result,
                 detailNote = detailNote,
-                envSnapshot = resolvedSnapshotJson
+                envSnapshot = resolvedSnapshotJson,
+                todoId = todoId,
+                sourceType = sourceType
             )
         )
         // Automatic capacity & retention governance

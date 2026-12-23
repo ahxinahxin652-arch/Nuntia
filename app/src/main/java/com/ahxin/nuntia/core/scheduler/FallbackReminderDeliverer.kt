@@ -10,6 +10,8 @@ import com.ahxin.nuntia.core.database.CallConflictPolicy
 import com.ahxin.nuntia.core.database.CronTaskDao
 import com.ahxin.nuntia.core.database.LogRepository
 import com.ahxin.nuntia.core.database.ReminderLogResult
+import com.ahxin.nuntia.core.database.ReminderSourceType
+import com.ahxin.nuntia.core.database.TodoDao
 import com.ahxin.nuntia.core.database.VibrationPattern
 import com.ahxin.nuntia.core.datastore.UserPreferencesRepository
 import com.ahxin.nuntia.core.diagnostics.TriggerEnvSnapshot
@@ -23,6 +25,7 @@ import com.ahxin.nuntia.core.diagnostics.TriggerEnvSnapshot
  */
 class FallbackReminderDeliverer(
     private val taskDao: CronTaskDao,
+    private val todoDao: TodoDao,
     private val prefsRepo: UserPreferencesRepository,
     private val logRepository: LogRepository,
     private val notificationHelper: NotificationHelper,
@@ -40,13 +43,32 @@ class FallbackReminderDeliverer(
         testTaskId: Long?,
         alarmApi: String?,
         alarmSlotIndex: Int?,
-        reasonSummary: String
+        reasonSummary: String,
+        testTodoId: Long? = null
     ) {
         val now = clock.nowMillis()
         val exactGranted = alarmScheduler.canScheduleExactAlarms()
         val effectiveApi = TriggerExpiryPolicy.resolveEffectiveAlarmApi(alarmApi, exactGranted)
         val expiryThresholdMs = TriggerExpiryPolicy.thresholdFor(alarmApi, exactGranted)
         val thresholdMins = TriggerExpiryPolicy.thresholdMinutes(expiryThresholdMs)
+
+        if (testTodoId != null) {
+            val testTodo = runCatching { todoDao.getById(testTodoId) }.getOrNull()
+            if (testTodo != null) {
+                if (testTodo.vibrateEnabled) {
+                    runCatching { vibratorCompat.vibrateOnce(testTodo.vibrationPattern) }
+                }
+                runCatching {
+                    notificationHelper.postFallbackAlertBanner(
+                        taskId = testTodo.id,
+                        title = testTodo.title,
+                        content = testTodo.buildSubtaskSummaryText().ifBlank { "待办测试提醒（后台服务受限已降级有声横幅）" },
+                        sourceType = ReminderSourceType.TODO_ITEM
+                    )
+                }
+            }
+            return
+        }
 
         if (testTaskId != null) {
             val testTask = runCatching { taskDao.getById(testTaskId) }.getOrNull()
@@ -86,6 +108,7 @@ class FallbackReminderDeliverer(
         val inCall = runCatching { callStateDetector.isInCallOrCommunication() }.getOrDefault(false)
         val zone = clock.currentZoneId()
         val enabledTasks = runCatching { taskDao.getEnabledTasks() }.getOrDefault(emptyList())
+        val pendingTodos = runCatching { todoDao.getPendingReminderTodos() }.getOrDefault(emptyList())
 
         var handledAnyDue = false
         for (task in enabledTasks) {
@@ -189,6 +212,110 @@ class FallbackReminderDeliverer(
                         triggeredAt = now,
                         result = ReminderLogResult.DEGRADED,
                         detailNote = "系统限制前台服务（$reasonSummary），已自动降级为有声震动保底横幅提醒并续订后续闹钟",
+                        dispatchPath = TriggerEnvSnapshot.DISPATCH_FGS_BLOCKED,
+                        actualAlarmApi = alarmApi ?: effectiveApi,
+                        wakingAlarmAt = scheduledAt,
+                        deliveryApi = TriggerEnvSnapshot.DELIVERY_FGS_BLOCKED_BANNER,
+                        alarmSlotIndex = alarmSlotIndex
+                    )
+                }
+            }
+        }
+
+        for (todo in pendingTodos) {
+            val todoScheduled = todo.effectivePendingTriggerAt() ?: continue
+            if (todoScheduled > now + DUE_TOLERANCE_MS) continue
+            handledAnyDue = true
+
+            // 先标记单次提醒已触发，防止死循环重挂过去时间，同时保留 isCompleted=false 直至用户点击「已完成」
+            runCatching { todoDao.updateReminderFired(todo.id, true, now) }
+
+            if (TriggerExpiryPolicy.isExpired(todoScheduled, now, expiryThresholdMs)) {
+                val delaySec = ((now - todoScheduled) / 1000L).coerceAtLeast(0L)
+                runCatching {
+                    logRepository.recordLog(
+                        taskId = null,
+                        todoId = todo.id,
+                        sourceType = ReminderSourceType.TODO_ITEM,
+                        taskTitle = "[待办] ${todo.title}",
+                        scheduledAt = todoScheduled,
+                        triggeredAt = now,
+                        result = ReminderLogResult.MISSED,
+                        detailNote = "后台服务受限（$reasonSummary）且延迟超过 ${thresholdMins} 分钟（+${delaySec}s），按不超发策略跳过",
+                        dispatchPath = TriggerEnvSnapshot.DISPATCH_FGS_BLOCKED,
+                        actualAlarmApi = alarmApi ?: effectiveApi,
+                        wakingAlarmAt = scheduledAt,
+                        deliveryApi = TriggerEnvSnapshot.deliveryApiForExpiredThreshold(expiryThresholdMs),
+                        alarmSlotIndex = alarmSlotIndex
+                    )
+                }
+            } else if (inCall && callPolicy == CallConflictPolicy.SKIP) {
+                runCatching {
+                    logRepository.recordLog(
+                        taskId = null,
+                        todoId = todo.id,
+                        sourceType = ReminderSourceType.TODO_ITEM,
+                        taskTitle = "[待办] ${todo.title}",
+                        scheduledAt = todoScheduled,
+                        triggeredAt = now,
+                        result = ReminderLogResult.SKIPPED,
+                        detailNote = "后台服务受限（$reasonSummary）且通话/会议中，按设置静默跳过",
+                        dispatchPath = TriggerEnvSnapshot.DISPATCH_FGS_BLOCKED,
+                        actualAlarmApi = alarmApi ?: effectiveApi,
+                        wakingAlarmAt = scheduledAt,
+                        deliveryApi = TriggerEnvSnapshot.DELIVERY_SKIPPED_IN_CALL,
+                        alarmSlotIndex = alarmSlotIndex
+                    )
+                }
+            } else if (inCall) {
+                runCatching { vibratorCompat.vibrateOnce(VibrationPattern.SHORT) }
+                runCatching {
+                    notificationHelper.postReminderBanner(
+                        taskId = todo.id,
+                        title = todo.title,
+                        content = "通话中降级轻震：${todo.buildSubtaskSummaryText()}",
+                        sourceType = ReminderSourceType.TODO_ITEM
+                    )
+                }
+                runCatching {
+                    logRepository.recordLog(
+                        taskId = null,
+                        todoId = todo.id,
+                        sourceType = ReminderSourceType.TODO_ITEM,
+                        taskTitle = "[待办] ${todo.title}",
+                        scheduledAt = todoScheduled,
+                        triggeredAt = now,
+                        result = ReminderLogResult.DEGRADED,
+                        detailNote = "后台服务受限（$reasonSummary）且通话/会议中，已降级为轻震 + 带完成按钮横幅",
+                        dispatchPath = TriggerEnvSnapshot.DISPATCH_FGS_BLOCKED,
+                        actualAlarmApi = alarmApi ?: effectiveApi,
+                        wakingAlarmAt = scheduledAt,
+                        deliveryApi = TriggerEnvSnapshot.DELIVERY_CALL_VIBRATE_BANNER,
+                        alarmSlotIndex = alarmSlotIndex
+                    )
+                }
+            } else {
+                if (todo.vibrateEnabled) {
+                    runCatching { vibratorCompat.vibrateOnce(todo.vibrationPattern) }
+                }
+                runCatching {
+                    notificationHelper.postFallbackAlertBanner(
+                        taskId = todo.id,
+                        title = todo.title,
+                        content = todo.buildSubtaskSummaryText(),
+                        sourceType = ReminderSourceType.TODO_ITEM
+                    )
+                }
+                runCatching {
+                    logRepository.recordLog(
+                        taskId = null,
+                        todoId = todo.id,
+                        sourceType = ReminderSourceType.TODO_ITEM,
+                        taskTitle = "[待办] ${todo.title}",
+                        scheduledAt = todoScheduled,
+                        triggeredAt = now,
+                        result = ReminderLogResult.DEGRADED,
+                        detailNote = "系统限制前台服务（$reasonSummary），已自动降级为带完成按钮的有声震动保底横幅",
                         dispatchPath = TriggerEnvSnapshot.DISPATCH_FGS_BLOCKED,
                         actualAlarmApi = alarmApi ?: effectiveApi,
                         wakingAlarmAt = scheduledAt,

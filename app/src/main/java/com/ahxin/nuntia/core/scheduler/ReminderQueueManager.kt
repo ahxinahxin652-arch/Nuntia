@@ -1,5 +1,6 @@
 package com.ahxin.nuntia.core.scheduler
 
+import com.ahxin.nuntia.core.database.ReminderSourceType
 import com.ahxin.nuntia.core.database.ReminderUiMode
 import com.ahxin.nuntia.core.diagnostics.TriggerEnvSnapshot
 
@@ -12,7 +13,8 @@ data class QueuedReminder(
     val triggeredAt: Long,
     val isTestTrigger: Boolean = false,
     val dispatchPath: String = TriggerEnvSnapshot.DISPATCH_HOT,
-    val envSnapshotJson: String? = null
+    val envSnapshotJson: String? = null,
+    val sourceType: ReminderSourceType = ReminderSourceType.CRON_TASK
 ) {
     val priority: Int
         get() = when (uiMode) {

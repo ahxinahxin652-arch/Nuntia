@@ -179,4 +179,40 @@ class AlarmSlotPlannerTest {
         )
         assertTrue(slots.zipWithNext().all { (a, b) -> b > a })
     }
+
+    @Test
+    fun `plans one-shot Todo triggers cleanly when zero Cron tasks exist and merges with Cron slots`() {
+        val now = zdt(2026, 12, 8, 9, 0)
+        val todoExam = zdt(2026, 12, 8, 9, 30)
+        val todoErrand = zdt(2026, 12, 8, 10, 0, 0) + 300L // within 1s of 10:00 Cron trigger -> deduped!
+
+        // Case 1: Only Todo reminders, 0 Cron tasks
+        val todoOnlySlots = AlarmSlotPlanner.planUpcomingSlots(
+            tasks = emptyList(),
+            nowMillis = now,
+            zoneId = zone,
+            policy = ScheduleWindowPolicy(),
+            oneShotTriggers = listOf(todoErrand, todoExam)
+        )
+        assertEquals(listOf(todoExam, todoErrand), todoOnlySlots)
+
+        // Case 2: Cron task (10:00, 11:00, 12:00...) + Todo reminders (09:30, 10:00.300)
+        val mergedSlots = AlarmSlotPlanner.planUpcomingSlots(
+            tasks = listOf(task(1, "0 * * * *", zdt(2026, 12, 8, 10, 0))),
+            nowMillis = now,
+            zoneId = zone,
+            policy = ScheduleWindowPolicy(),
+            oneShotTriggers = listOf(todoErrand, todoExam),
+            maxSlots = 4
+        )
+        assertEquals(
+            listOf(
+                todoExam,
+                zdt(2026, 12, 8, 10, 0),
+                zdt(2026, 12, 8, 11, 0),
+                zdt(2026, 12, 8, 12, 0)
+            ),
+            mergedSlots
+        )
+    }
 }

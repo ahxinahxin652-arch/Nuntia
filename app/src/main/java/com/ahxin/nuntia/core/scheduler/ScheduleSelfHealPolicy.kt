@@ -2,6 +2,7 @@ package com.ahxin.nuntia.core.scheduler
 
 import com.ahxin.nuntia.core.cron.ScheduleWindowPolicy
 import com.ahxin.nuntia.core.database.CronTaskEntity
+import com.ahxin.nuntia.core.database.TodoItemEntity
 import com.ahxin.nuntia.core.diagnostics.TriggerEnvSnapshot
 import java.time.ZoneId
 
@@ -58,9 +59,10 @@ object ScheduleSelfHealPolicy {
         lastRegisteredAlarmApi: String?,
         exactAlarmGranted: Boolean,
         expiryThresholdMs: Long = TriggerExpiryPolicy.DEFAULT_EXPIRY_THRESHOLD_MS,
-        graceMs: Long = DEFAULT_GRACE_MS
+        graceMs: Long = DEFAULT_GRACE_MS,
+        pendingOneShotTriggers: List<Long> = emptyList()
     ): SelfHealReason? {
-        if (enabledTasks.isEmpty()) return null
+        if (enabledTasks.isEmpty() && pendingOneShotTriggers.isEmpty()) return null
 
         if (lastRegisteredAlarmApi.isNullOrBlank() || lastRegisteredAlarmApi == TriggerEnvSnapshot.API_NONE) {
             return SelfHealReason.UNREGISTERED_ALARM_API
@@ -88,6 +90,12 @@ object ScheduleSelfHealPolicy {
             }
         }
 
+        for (oneShotAt in pendingOneShotTriggers) {
+            if (TriggerExpiryPolicy.isExpired(oneShotAt, nowMillis, expiryThresholdMs)) {
+                return SelfHealReason.TASK_EXPIRED_PAST_THRESHOLD
+            }
+        }
+
         // 仅在精确闹钟授权态下，超过宽限期仍未推进才疑似丢棒并自愈；非精确降级态允许在过期阈值内等待系统批处理，避免反复覆盖 PendingIntent
         if (exactAlarmGranted) {
             val staleCutoff = nowMillis - graceMs.coerceAtLeast(0L)
@@ -95,6 +103,11 @@ object ScheduleSelfHealPolicy {
                 val next = task.nextTriggerAt
                 val snooze = task.snoozedUntil
                 if ((next != null && next <= staleCutoff) || (snooze != null && snooze <= staleCutoff)) {
+                    return SelfHealReason.TASK_STALE_EXACT_GRACE_EXCEEDED
+                }
+            }
+            for (oneShotAt in pendingOneShotTriggers) {
+                if (oneShotAt <= staleCutoff) {
                     return SelfHealReason.TASK_STALE_EXACT_GRACE_EXCEEDED
                 }
             }
@@ -197,5 +210,34 @@ object ScheduleSelfHealPolicy {
         }
 
         return audits
+    }
+
+    /**
+     * 为已超过动态不超发阈值的单次待办提醒构建 MISSED 审计记录描述。
+     */
+    fun buildPendingTodoMissedAudit(
+        todo: TodoItemEntity,
+        nowMillis: Long,
+        zoneId: ZoneId,
+        expiryThresholdMs: Long = TriggerExpiryPolicy.DEFAULT_EXPIRY_THRESHOLD_MS,
+        sourcePrefix: String = "排程巡检发现"
+    ): PendingMissedAudit? {
+        val scheduled = todo.effectivePendingTriggerAt() ?: return null
+        if (!TriggerExpiryPolicy.isExpired(scheduled, nowMillis, expiryThresholdMs)) return null
+        val note = MissedCycleEstimator.formatMissedDetailNote(
+            firstMissedAtMillis = scheduled,
+            nowMillis = nowMillis,
+            missedCycles = 1,
+            zoneId = zoneId,
+            sourcePrefix = sourcePrefix,
+            isSnooze = false
+        )
+        return PendingMissedAudit(
+            taskId = todo.id,
+            taskTitle = "[待办] ${todo.title}",
+            scheduledAt = scheduled,
+            detailNote = note,
+            isSnooze = false
+        )
     }
 }

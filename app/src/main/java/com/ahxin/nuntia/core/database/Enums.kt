@@ -1,5 +1,10 @@
 package com.ahxin.nuntia.core.database
 
+enum class ReminderSourceType {
+    CRON_TASK,
+    TODO_ITEM
+}
+
 enum class RepeatMode {
     FINITE,
     INFINITE

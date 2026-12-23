@@ -9,6 +9,8 @@ import com.ahxin.nuntia.core.cron.CronTriggerCalculator
 import com.ahxin.nuntia.core.database.CronTaskDao
 import com.ahxin.nuntia.core.database.LogRepository
 import com.ahxin.nuntia.core.database.ReminderLogResult
+import com.ahxin.nuntia.core.database.ReminderSourceType
+import com.ahxin.nuntia.core.database.TodoDao
 import com.ahxin.nuntia.core.datastore.UserPreferencesRepository
 import com.ahxin.nuntia.core.diagnostics.TriggerEnvSnapshot
 import kotlinx.coroutines.CoroutineScope
@@ -27,6 +29,7 @@ import org.koin.core.component.inject
 class SystemBootReceiver : BroadcastReceiver(), KoinComponent {
 
     private val taskDao: CronTaskDao by inject()
+    private val todoDao: TodoDao by inject()
     private val logRepository: LogRepository by inject()
     private val prefsRepo: UserPreferencesRepository by inject()
     private val alarmScheduler: AlarmScheduler by inject()
@@ -50,6 +53,7 @@ class SystemBootReceiver : BroadcastReceiver(), KoinComponent {
                 val zone = clock.currentZoneId()
                 val policy = prefsRepo.getSnapshot().toScheduleWindowPolicy(now)
                 val tasks = taskDao.getEnabledTasks()
+                val pendingTodos = todoDao.getPendingReminderTodos()
 
                 val exactGranted = alarmScheduler.canScheduleExactAlarms()
                 val effectiveApi = TriggerExpiryPolicy.resolveEffectiveAlarmApi(
@@ -93,6 +97,31 @@ class SystemBootReceiver : BroadcastReceiver(), KoinComponent {
                     taskDao.updateScheduleState(task.id, recomputed, task.skipNext, now)
                     if (task.snoozedUntil != null && TriggerExpiryPolicy.isExpired(task.snoozedUntil, now, expiryThresholdMs)) {
                         taskDao.updateSnoozeState(task.id, null, 0, now)
+                    }
+                }
+                for (todo in pendingTodos) {
+                    val todoAudit = ScheduleSelfHealPolicy.buildPendingTodoMissedAudit(
+                        todo = todo,
+                        nowMillis = now,
+                        zoneId = zone,
+                        expiryThresholdMs = expiryThresholdMs,
+                        sourcePrefix = "系统事件恢复 ($action) 时发现"
+                    )
+                    if (todoAudit != null) {
+                        logRepository.recordLog(
+                            taskId = null,
+                            todoId = todo.id,
+                            sourceType = ReminderSourceType.TODO_ITEM,
+                            taskTitle = todoAudit.taskTitle,
+                            scheduledAt = todoAudit.scheduledAt,
+                            triggeredAt = now,
+                            result = ReminderLogResult.MISSED,
+                            detailNote = todoAudit.detailNote,
+                            dispatchPath = TriggerEnvSnapshot.DISPATCH_SYSTEM_RECOVERY,
+                            actualAlarmApi = AlarmScheduler.lastRegisteredAlarmApi ?: effectiveApi,
+                            deliveryApi = TriggerEnvSnapshot.DELIVERY_SYSTEM_RECOVERY
+                        )
+                        todoDao.updateReminderFired(todo.id, true, now)
                     }
                 }
                 alarmScheduler.rescheduleNext(syncDaemonNotification = true, forceReregister = true)

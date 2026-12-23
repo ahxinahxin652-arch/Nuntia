@@ -1,0 +1,387 @@
+package com.ahxin.nuntia.feature.todo.list
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.ahxin.nuntia.core.common.NuntiaClock
+import com.ahxin.nuntia.core.database.ReminderUiMode
+import com.ahxin.nuntia.core.database.TodoItemEntity
+import com.ahxin.nuntia.core.database.TodoRepository
+import com.ahxin.nuntia.core.database.TodoSubtask
+import com.ahxin.nuntia.core.scheduler.AlarmRescheduler
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+/**
+ * 待办列表顶部快捷筛选维度。
+ */
+enum class TodoFilter(val label: String) {
+    ALL("全部"),
+    OVERDUE("已逾期"),
+    TODAY("今日"),
+    CHECKLIST("纯清单")
+}
+
+/**
+ * 待办列表时间紧迫度分组枚举。
+ */
+enum class TodoSectionBucket(val title: String) {
+    OVERDUE("已逾期"),
+    TODAY("今天"),
+    UPCOMING("即将到来"),
+    CHECKLIST("随时清单"),
+    COMPLETED("已完成")
+}
+
+/**
+ * 单条待办卡片 UI 渲染模型。
+ */
+data class TodoCardUiModel(
+    val entity: TodoItemEntity,
+    val subtasks: List<TodoSubtask>,
+    val completedSubtaskCount: Int,
+    val totalSubtaskCount: Int,
+    val bucket: TodoSectionBucket,
+    val isOverdue: Boolean,
+    val scheduleBadgeText: String?,
+    val modeBadgeText: String?
+)
+
+/**
+ * 待办操作反馈（支持「撤销」快照恢复）。
+ */
+data class TodoSnackbarEvent(
+    val message: String,
+    val withUndo: Boolean = false
+)
+
+/**
+ * 待办清单主页聚合 UI 状态。
+ */
+data class TodoListUiState(
+    val isLoading: Boolean = true,
+    val filter: TodoFilter = TodoFilter.ALL,
+    val overdueItems: List<TodoCardUiModel> = emptyList(),
+    val todayItems: List<TodoCardUiModel> = emptyList(),
+    val upcomingItems: List<TodoCardUiModel> = emptyList(),
+    val checklistItems: List<TodoCardUiModel> = emptyList(),
+    val completedItems: List<TodoCardUiModel> = emptyList(),
+    val expandedTodoIds: Set<Long> = emptySet(),
+    val isCompletedSectionExpanded: Boolean = false,
+    val totalUncompletedCount: Int = 0,
+    val overdueCount: Int = 0,
+    val todayCount: Int = 0,
+    val checklistCount: Int = 0,
+    val earliestCountdown: String? = null
+) {
+    val hasAnyActiveOrCompletedInFilter: Boolean
+        get() = overdueItems.isNotEmpty() ||
+            todayItems.isNotEmpty() ||
+            upcomingItems.isNotEmpty() ||
+            checklistItems.isNotEmpty() ||
+            (filter == TodoFilter.ALL && completedItems.isNotEmpty())
+}
+
+private data class LocalViewSelectionState(
+    val filter: TodoFilter = TodoFilter.ALL,
+    val expandedTodoIds: Set<Long> = emptySet(),
+    val completedExpanded: Boolean = false
+)
+
+/**
+ * 待办事项列表页 ViewModel。
+ *
+ * @description 负责驱动按时间紧迫度（已逾期 / 今天 / 即将到来 / 随时清单 / 已完成）分组的待办列表、子任务手风琴展开状态保持、父项一键全完成与子任务全满自动归入已完成，以及基于实体快照的一键撤销恢复。
+ * @author Ahxin
+ * @date 2026-12-22
+ */
+class TodoViewModel(
+    private val todoRepository: TodoRepository,
+    private val alarmRescheduler: AlarmRescheduler,
+    private val clock: NuntiaClock
+) : ViewModel() {
+
+    companion object {
+        private val TIME_FMT = DateTimeFormatter.ofPattern("HH:mm")
+        private val MONTH_DAY_TIME_FMT = DateTimeFormatter.ofPattern("MM月dd日 HH:mm")
+    }
+
+    private val selectionState = MutableStateFlow(LocalViewSelectionState())
+    private val snackbarChannel = Channel<TodoSnackbarEvent>(Channel.BUFFERED)
+    val snackbarEvents: Flow<TodoSnackbarEvent> = snackbarChannel.receiveAsFlow()
+
+    @Volatile
+    private var lastUndoSnapshot: TodoItemEntity? = null
+
+    private val ticker = flow {
+        while (true) {
+            emit(clock.nowMillis())
+            delay(1_000L)
+        }
+    }
+
+    val uiState: StateFlow<TodoListUiState> = combine(
+        todoRepository.observeActiveTodos(),
+        selectionState,
+        ticker
+    ) { todos, sel, now ->
+        val zone = clock.currentZoneId()
+        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+
+        val mapped = todos.map { entity -> mapToCardUiModel(entity, now, zone, today) }
+
+        val allOverdue = mapped
+            .filter { it.bucket == TodoSectionBucket.OVERDUE }
+            .sortedBy { it.entity.reminderAt ?: Long.MAX_VALUE }
+        val allToday = mapped
+            .filter { it.bucket == TodoSectionBucket.TODAY }
+            .sortedBy { it.entity.reminderAt ?: Long.MAX_VALUE }
+        val allUpcoming = mapped
+            .filter { it.bucket == TodoSectionBucket.UPCOMING }
+            .sortedBy { it.entity.reminderAt ?: Long.MAX_VALUE }
+        val allChecklist = mapped
+            .filter { it.bucket == TodoSectionBucket.CHECKLIST }
+            .sortedByDescending { it.entity.createdAt }
+        val allCompleted = mapped
+            .filter { it.bucket == TodoSectionBucket.COMPLETED }
+            .sortedByDescending { it.entity.completedAt ?: it.entity.updatedAt }
+
+        val earliestFuture = todos
+            .filter { !it.isCompleted && it.reminderAt != null && it.reminderAt >= now }
+            .minOfOrNull { it.reminderAt!! }
+        val earliestCountdown = earliestFuture?.let { formatFutureCountdown(it - now) }
+
+        val filteredOverdue = when (sel.filter) {
+            TodoFilter.ALL, TodoFilter.OVERDUE -> allOverdue
+            else -> emptyList()
+        }
+        val filteredToday = when (sel.filter) {
+            TodoFilter.ALL, TodoFilter.TODAY -> allToday
+            else -> emptyList()
+        }
+        val filteredUpcoming = when (sel.filter) {
+            TodoFilter.ALL -> allUpcoming
+            else -> emptyList()
+        }
+        val filteredChecklist = when (sel.filter) {
+            TodoFilter.ALL, TodoFilter.CHECKLIST -> allChecklist
+            else -> emptyList()
+        }
+        val filteredCompleted = when (sel.filter) {
+            TodoFilter.ALL -> allCompleted
+            else -> emptyList()
+        }
+
+        TodoListUiState(
+            isLoading = false,
+            filter = sel.filter,
+            overdueItems = filteredOverdue,
+            todayItems = filteredToday,
+            upcomingItems = filteredUpcoming,
+            checklistItems = filteredChecklist,
+            completedItems = filteredCompleted,
+            expandedTodoIds = sel.expandedTodoIds,
+            isCompletedSectionExpanded = sel.completedExpanded,
+            totalUncompletedCount = allOverdue.size + allToday.size + allUpcoming.size + allChecklist.size,
+            overdueCount = allOverdue.size,
+            todayCount = allToday.size,
+            checklistCount = allChecklist.size,
+            earliestCountdown = earliestCountdown
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000L),
+        initialValue = TodoListUiState(isLoading = true)
+    )
+
+    fun selectFilter(filter: TodoFilter) {
+        selectionState.update { it.copy(filter = filter) }
+    }
+
+    fun toggleExpanded(todoId: Long) {
+        selectionState.update { current ->
+            val next = if (todoId in current.expandedTodoIds) {
+                current.expandedTodoIds - todoId
+            } else {
+                current.expandedTodoIds + todoId
+            }
+            current.copy(expandedTodoIds = next)
+        }
+    }
+
+    fun toggleCompletedSection() {
+        selectionState.update { it.copy(completedExpanded = !it.completedExpanded) }
+    }
+
+    fun toggleTodoCompleted(todo: TodoItemEntity) {
+        viewModelScope.launch {
+            if (!todo.isCompleted) {
+                val snapshot = todoRepository.completeTodoAndAllSubtasks(todo.id)
+                if (snapshot != null) {
+                    lastUndoSnapshot = snapshot
+                    val subCount = snapshot.parseSubtasks().size
+                    val msg = if (subCount > 0) {
+                        "已完成「${snapshot.title}」（含 $subCount 项子任务）"
+                    } else {
+                        "已完成「${snapshot.title}」"
+                    }
+                    snackbarChannel.trySend(TodoSnackbarEvent(message = msg, withUndo = true))
+                }
+            } else {
+                todoRepository.reopenTodo(todo.id)
+            }
+        }
+    }
+
+    fun toggleSubtask(todoId: Long, subtaskId: String) {
+        viewModelScope.launch {
+            val outcome = todoRepository.toggleSubtask(todoId, subtaskId) ?: return@launch
+            if (outcome.autoCompletedParent) {
+                lastUndoSnapshot = outcome.previousSnapshot
+                snackbarChannel.trySend(
+                    TodoSnackbarEvent(
+                        message = "「${outcome.previousSnapshot.title}」子任务已全部完成，自动归入已完成",
+                        withUndo = true
+                    )
+                )
+            }
+        }
+    }
+
+    fun undoLastCompletion() {
+        val snapshot = lastUndoSnapshot ?: return
+        lastUndoSnapshot = null
+        viewModelScope.launch {
+            todoRepository.restoreSnapshot(snapshot)
+        }
+    }
+
+    fun deleteTodo(todo: TodoItemEntity) {
+        viewModelScope.launch {
+            todoRepository.deleteTodo(todo.id)
+            selectionState.update { it.copy(expandedTodoIds = it.expandedTodoIds - todo.id) }
+            snackbarChannel.trySend(TodoSnackbarEvent(message = "已删除「${todo.title}」"))
+        }
+    }
+
+    fun triggerFiveSecondTest(todoId: Long): Boolean =
+        alarmRescheduler.scheduleTodoTestTrigger(todoId, delayMs = 5_000L)
+
+    private fun mapToCardUiModel(
+        entity: TodoItemEntity,
+        now: Long,
+        zone: ZoneId,
+        today: LocalDate
+    ): TodoCardUiModel {
+        val subtasks = entity.parseSubtasks()
+        val doneSubs = subtasks.count { it.isCompleted }
+        val reminderAt = entity.reminderAt
+
+        val bucket: TodoSectionBucket
+        val isOverdue: Boolean
+        val scheduleText: String?
+
+        if (entity.isCompleted) {
+            bucket = TodoSectionBucket.COMPLETED
+            isOverdue = false
+            scheduleText = reminderAt?.let { ts ->
+                formatAbsoluteSchedule(ts, zone, today)
+            }
+        } else if (reminderAt == null) {
+            bucket = TodoSectionBucket.CHECKLIST
+            isOverdue = false
+            scheduleText = null
+        } else if (reminderAt < now) {
+            bucket = TodoSectionBucket.OVERDUE
+            isOverdue = true
+            val overdueSummary = formatOverdueElapsed(now - reminderAt)
+            val timePart = formatAbsoluteSchedule(reminderAt, zone, today)
+            scheduleText = "$overdueSummary · $timePart"
+        } else {
+            isOverdue = false
+            val targetZdt = Instant.ofEpochMilli(reminderAt).atZone(zone)
+            val targetDate = targetZdt.toLocalDate()
+            if (targetDate == today) {
+                bucket = TodoSectionBucket.TODAY
+                val countdown = formatFutureCountdown(reminderAt - now)
+                scheduleText = "今天 ${targetZdt.format(TIME_FMT)} · $countdown"
+            } else {
+                bucket = TodoSectionBucket.UPCOMING
+                scheduleText = formatAbsoluteSchedule(reminderAt, zone, today)
+            }
+        }
+
+        val modeText = if (reminderAt != null) {
+            when (entity.uiMode) {
+                ReminderUiMode.FULLSCREEN_FLASH -> "强闹钟"
+                ReminderUiMode.TRANSIENT_OVERLAY -> "轻弹窗"
+                ReminderUiMode.NONE -> "轻提示"
+            }
+        } else {
+            null
+        }
+
+        return TodoCardUiModel(
+            entity = entity,
+            subtasks = subtasks,
+            completedSubtaskCount = doneSubs,
+            totalSubtaskCount = subtasks.size,
+            bucket = bucket,
+            isOverdue = isOverdue,
+            scheduleBadgeText = scheduleText,
+            modeBadgeText = modeText
+        )
+    }
+
+    private fun formatAbsoluteSchedule(timestampMs: Long, zone: ZoneId, today: LocalDate): String {
+        val zdt = Instant.ofEpochMilli(timestampMs).atZone(zone)
+        return when (zdt.toLocalDate()) {
+            today -> "今天 ${zdt.format(TIME_FMT)}"
+            today.minusDays(1) -> "昨天 ${zdt.format(TIME_FMT)}"
+            today.plusDays(1) -> "明天 ${zdt.format(TIME_FMT)}"
+            today.plusDays(2) -> "后天 ${zdt.format(TIME_FMT)}"
+            else -> zdt.format(MONTH_DAY_TIME_FMT)
+        }
+    }
+
+    private fun formatOverdueElapsed(elapsedMs: Long): String {
+        val totalMinutes = (elapsedMs / 60_000L).coerceAtLeast(0L)
+        return when {
+            totalMinutes < 1L -> "刚刚到期"
+            totalMinutes < 60L -> "已逾期 ${totalMinutes} 分钟"
+            totalMinutes < 24L * 60L -> {
+                val hours = totalMinutes / 60L
+                val mins = totalMinutes % 60L
+                if (mins == 0L) "已逾期 ${hours} 小时" else "已逾期 ${hours} 小时 ${mins} 分"
+            }
+            else -> "已逾期 ${totalMinutes / (24L * 60L)} 天"
+        }
+    }
+
+    private fun formatFutureCountdown(deltaMs: Long): String {
+        val totalSeconds = (deltaMs / 1_000L).coerceAtLeast(0L)
+        return when {
+            totalSeconds < 60L -> "${totalSeconds} 秒后"
+            totalSeconds < 3600L -> "${totalSeconds / 60L} 分钟后"
+            totalSeconds < 86400L -> {
+                val h = totalSeconds / 3600L
+                val m = (totalSeconds % 3600L) / 60L
+                if (m == 0L) "${h} 小时后" else "${h} 小时 ${m} 分后"
+            }
+            else -> "${totalSeconds / 86400L} 天后"
+        }
+    }
+}

@@ -16,20 +16,27 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
@@ -56,10 +63,13 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ahxin.nuntia.core.database.DismissGestureType
+import com.ahxin.nuntia.core.database.ReminderSourceType
+import com.ahxin.nuntia.core.database.TodoSubtask
 import com.ahxin.nuntia.core.scheduler.ActiveFullscreenAlert
 import com.ahxin.nuntia.ui.theme.AlertLockBgBottom
 import com.ahxin.nuntia.ui.theme.AlertLockBgTop
@@ -73,8 +83,10 @@ import kotlin.math.roundToInt
 fun FullscreenAlertScreen(
     alert: ActiveFullscreenAlert,
     onDismiss: () -> Unit,
-    onSnooze: () -> Unit
+    onSnooze: () -> Unit,
+    onCompleteTodo: () -> Unit = onDismiss
 ) {
+    val isTodo = alert.sourceType == ReminderSourceType.TODO_ITEM
     val infiniteTransition = rememberInfiniteTransition(label = "breath")
     val breathAlpha by infiniteTransition.animateFloat(
         initialValue = 0.25f,
@@ -132,7 +144,11 @@ fun FullscreenAlertScreen(
                 ) {
                     Text(
                         text = buildString {
-                            append(if (alert.reduceFlashMotion) "静态高对比" else "强提醒")
+                            if (isTodo) {
+                                append(if (alert.reduceFlashMotion) "待办 · 静态高对比" else "强提醒 · 重要待办")
+                            } else {
+                                append(if (alert.reduceFlashMotion) "静态高对比" else "强提醒")
+                            }
                             if (alert.isMuted) append(" · 已静音")
                         },
                         color = Color(0xFFFDE68A),
@@ -155,8 +171,9 @@ fun FullscreenAlertScreen(
                 )
             }
 
-            // Center Title & Body
+            // Center Title & Body / Todo Subtasks Checklist
             Column(
+                modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -167,7 +184,9 @@ fun FullscreenAlertScreen(
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center
                 )
-                if (alert.content.isNotBlank()) {
+                if (isTodo && alert.todoSubtasks.isNotEmpty()) {
+                    TodoAlertSubtaskList(subtasks = alert.todoSubtasks)
+                } else if (alert.content.isNotBlank()) {
                     Text(
                         text = alert.content,
                         color = Color(0xCCEEF2FF),
@@ -178,7 +197,9 @@ fun FullscreenAlertScreen(
                 }
             }
 
-            // Bottom Safe-Zone Dismiss Control + Snooze (Zero conflict with bottom Home swipe)
+            // Bottom Safe-Zone Control:
+            // - 周期定时任务：右滑/长按关闭 + 稍后提醒按钮
+            // - 单次重要待办：仅保留单一「已完成」动作（右滑/长按一键完成该待办及其全部子任务）
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -186,33 +207,42 @@ fun FullscreenAlertScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                val primaryAction = if (isTodo) onCompleteTodo else onDismiss
                 when (alert.dismissGestureType) {
-                    DismissGestureType.SWIPE_RIGHT -> SwipeRightDismissTrack(onDismiss = onDismiss)
-                    DismissGestureType.LONG_PRESS -> LongPressDismissButton(onDismiss = onDismiss)
+                    DismissGestureType.SWIPE_RIGHT -> SwipeRightDismissTrack(
+                        isTodoComplete = isTodo,
+                        onDismiss = primaryAction
+                    )
+                    DismissGestureType.LONG_PRESS -> LongPressDismissButton(
+                        isTodoComplete = isTodo,
+                        onDismiss = primaryAction
+                    )
                 }
 
-                val canSnooze = alert.currentSnoozeCount < alert.maxSnoozeCount
-                val snoozeMin = (alert.snoozeDurationMs / 60_000L).coerceAtLeast(1L)
-                OutlinedButton(
-                    onClick = onSnooze,
-                    enabled = canSnooze,
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = Color.White,
-                        disabledContentColor = Color(0x55FFFFFF)
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                ) {
-                    Text(
-                        text = if (canSnooze) {
-                            "$snoozeMin 分钟后再提醒 (${alert.currentSnoozeCount}/${alert.maxSnoozeCount})"
-                        } else {
-                            "已达最大稍后次数 (${alert.maxSnoozeCount}/${alert.maxSnoozeCount})"
-                        },
-                        fontSize = 14.sp
-                    )
+                if (!isTodo) {
+                    val canSnooze = alert.currentSnoozeCount < alert.maxSnoozeCount
+                    val snoozeMin = (alert.snoozeDurationMs / 60_000L).coerceAtLeast(1L)
+                    OutlinedButton(
+                        onClick = onSnooze,
+                        enabled = canSnooze,
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = Color.White,
+                            disabledContentColor = Color(0x55FFFFFF)
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                    ) {
+                        Text(
+                            text = if (canSnooze) {
+                                "$snoozeMin 分钟后再提醒 (${alert.currentSnoozeCount}/${alert.maxSnoozeCount})"
+                            } else {
+                                "已达最大稍后次数 (${alert.maxSnoozeCount}/${alert.maxSnoozeCount})"
+                            },
+                            fontSize = 14.sp
+                        )
+                    }
                 }
             }
         }
@@ -220,7 +250,63 @@ fun FullscreenAlertScreen(
 }
 
 @Composable
-private fun SwipeRightDismissTrack(onDismiss: () -> Unit) {
+private fun TodoAlertSubtaskList(subtasks: List<TodoSubtask>) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(max = 220.dp)
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        subtasks.forEach { sub ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 44.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0x16FFFFFF))
+                    .border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(12.dp))
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(18.dp)
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(if (sub.isCompleted) Color(0xFF34D399) else Color.Transparent)
+                        .border(
+                            width = 1.5.dp,
+                            color = if (sub.isCompleted) Color(0xFF34D399) else Color(0xBBFDE68A),
+                            shape = RoundedCornerShape(5.dp)
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (sub.isCompleted) {
+                        Icon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = null,
+                            tint = Color(0xFF0C1647),
+                            modifier = Modifier.size(13.dp)
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(
+                    text = sub.title,
+                    color = if (sub.isCompleted) Color(0x88FFFFFF) else Color(0xFFEEF2FF),
+                    fontSize = 14.sp,
+                    textDecoration = if (sub.isCompleted) TextDecoration.LineThrough else TextDecoration.None
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SwipeRightDismissTrack(
+    isTodoComplete: Boolean = false,
+    onDismiss: () -> Unit
+) {
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
@@ -235,6 +321,13 @@ private fun SwipeRightDismissTrack(onDismiss: () -> Unit) {
 
     val maxDragPx = (trackWidthPx - thumbPx - padPx * 2f).coerceAtLeast(1f)
     val fillFraction = (offsetX.value / maxDragPx).coerceIn(0f, 1f)
+    val accentFill = if (isTodoComplete) Color(0x5534D399) else Color(0x55FBBF24)
+    val thumbColor = if (isTodoComplete) Color(0xFF34D399) else Color(0xFFFBBF24)
+    val trackHint = if (isTodoComplete) {
+        "向右滑动超过 70% 标记已完成 →"
+    } else {
+        "向右滑动超过 70% 关闭提醒 →"
+    }
 
     Box(
         modifier = Modifier
@@ -249,10 +342,10 @@ private fun SwipeRightDismissTrack(onDismiss: () -> Unit) {
             modifier = Modifier
                 .fillMaxHeight()
                 .fillMaxWidth(fillFraction)
-                .background(Color(0x55FBBF24))
+                .background(accentFill)
         )
         Text(
-            text = "向右滑动超过 70% 关闭提醒 →",
+            text = trackHint,
             color = Color(0xDDFFFFFF),
             fontSize = 14.sp,
             fontWeight = FontWeight.Medium,
@@ -264,7 +357,7 @@ private fun SwipeRightDismissTrack(onDismiss: () -> Unit) {
                 .offset { IntOffset(offsetX.value.roundToInt(), 0) }
                 .size(thumbSizeDp)
                 .clip(CircleShape)
-                .background(Color(0xFFFBBF24))
+                .background(thumbColor)
                 .pointerInput(maxDragPx) {
                     detectHorizontalDragGestures(
                         onDragEnd = {
@@ -299,8 +392,8 @@ private fun SwipeRightDismissTrack(onDismiss: () -> Unit) {
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                contentDescription = "滑动关闭",
+                imageVector = if (isTodoComplete) Icons.Rounded.Check else Icons.AutoMirrored.Rounded.ArrowForward,
+                contentDescription = if (isTodoComplete) "滑动标记已完成" else "滑动关闭",
                 tint = Color(0xFF11131A)
             )
         }
@@ -308,10 +401,17 @@ private fun SwipeRightDismissTrack(onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun LongPressDismissButton(onDismiss: () -> Unit) {
+private fun LongPressDismissButton(
+    isTodoComplete: Boolean = false,
+    onDismiss: () -> Unit
+) {
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val fill = remember { Animatable(0f) }
+    val borderColor = if (isTodoComplete) Color(0x9934D399) else Color(0x99FBBF24)
+    val fillColor = if (isTodoComplete) Color(0x6634D399) else Color(0x66FBBF24)
+    val textColor = if (isTodoComplete) Color(0xFFA7F3D0) else Color(0xFFFDE68A)
+    val labelText = if (isTodoComplete) "长按 1.5 秒标记已完成" else "长按 1.5 秒关闭提醒"
 
     Box(
         modifier = Modifier
@@ -319,7 +419,7 @@ private fun LongPressDismissButton(onDismiss: () -> Unit) {
             .height(60.dp)
             .clip(CircleShape)
             .background(Color(0x22FFFFFF))
-            .border(1.5.dp, Color(0x99FBBF24), CircleShape)
+            .border(1.5.dp, borderColor, CircleShape)
             .pointerInput(Unit) {
                 detectTapGestures(
                     onPress = {
@@ -343,11 +443,11 @@ private fun LongPressDismissButton(onDismiss: () -> Unit) {
                 .align(Alignment.CenterStart)
                 .fillMaxHeight()
                 .fillMaxWidth(fill.value.coerceIn(0f, 1f))
-                .background(Color(0x66FBBF24))
+                .background(fillColor)
         )
         Text(
-            text = "长按 1.5 秒关闭提醒",
-            color = Color(0xFFFDE68A),
+            text = labelText,
+            color = textColor,
             fontSize = 15.sp,
             fontWeight = FontWeight.SemiBold
         )

@@ -1,6 +1,8 @@
 package com.ahxin.nuntia.core.scheduler
 
 import com.ahxin.nuntia.core.database.DismissGestureType
+import com.ahxin.nuntia.core.database.ReminderSourceType
+import com.ahxin.nuntia.core.database.TodoSubtask
 import com.ahxin.nuntia.core.database.VolumeKeyAction
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,7 +20,9 @@ data class ActiveFullscreenAlert(
     val dismissGestureType: DismissGestureType,
     val reduceFlashMotion: Boolean,
     val volumeKeyAction: VolumeKeyAction,
-    val isMuted: Boolean = false
+    val isMuted: Boolean = false,
+    val sourceType: ReminderSourceType = ReminderSourceType.CRON_TASK,
+    val todoSubtasks: List<TodoSubtask> = emptyList()
 )
 
 /**

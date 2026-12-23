@@ -14,6 +14,7 @@ import com.ahxin.nuntia.core.cron.CronValidator
 import com.ahxin.nuntia.core.database.LogRepository
 import com.ahxin.nuntia.core.database.NuntiaDatabase
 import com.ahxin.nuntia.core.database.TaskRepository
+import com.ahxin.nuntia.core.database.TodoRepository
 import com.ahxin.nuntia.core.datastore.UserPreferencesRepository
 import com.ahxin.nuntia.core.diagnostics.TriggerEnvSnapshotCollector
 import com.ahxin.nuntia.core.rom.RomCompatStrategy
@@ -28,6 +29,8 @@ import com.ahxin.nuntia.feature.cron.list.HomeViewModel
 import com.ahxin.nuntia.feature.cron.reminder.OverlayPopupManager
 import com.ahxin.nuntia.feature.logs.LogsViewModel
 import com.ahxin.nuntia.feature.settings.SettingsViewModel
+import com.ahxin.nuntia.feature.todo.editor.TodoEditorViewModel
+import com.ahxin.nuntia.feature.todo.list.TodoViewModel
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.bind
@@ -55,10 +58,11 @@ val dataModule = module {
             NuntiaDatabase::class.java,
             NuntiaDatabase.DATABASE_NAME
         )
-            .addMigrations(NuntiaDatabase.MIGRATION_1_2)
+            .addMigrations(NuntiaDatabase.MIGRATION_1_2, NuntiaDatabase.MIGRATION_2_3)
             .build()
     }
     single { get<NuntiaDatabase>().cronTaskDao() }
+    single { get<NuntiaDatabase>().todoDao() }
     single { get<NuntiaDatabase>().reminderLogDao() }
     single { UserPreferencesRepository(androidContext()) }
     single { TriggerEnvSnapshotCollector(androidContext(), get(), get()) }
@@ -66,6 +70,7 @@ val dataModule = module {
     single {
         TaskRepository(
             taskDao = get(),
+            todoDao = get(),
             prefsRepo = get(),
             clock = get(),
             cronValidator = get(),
@@ -75,13 +80,24 @@ val dataModule = module {
             logRepository = get()
         )
     }
+    single {
+        TodoRepository(
+            todoDao = get(),
+            taskDao = get(),
+            clock = get(),
+            audioFileManager = get(),
+            notificationHelper = get(),
+            alarmRescheduler = get()
+        )
+    }
 }
 
 val schedulerModule = module {
-    single { AlarmScheduler(androidContext(), get(), get(), get(), get()) } bind AlarmRescheduler::class
+    single { AlarmScheduler(androidContext(), get(), get(), get(), get(), get()) } bind AlarmRescheduler::class
     single {
         FallbackReminderDeliverer(
             taskDao = get(),
+            todoDao = get(),
             prefsRepo = get(),
             logRepository = get(),
             notificationHelper = get(),
@@ -104,6 +120,8 @@ val schedulerModule = module {
 val viewModelModule = module {
     viewModel { HomeViewModel(get(), get(), get(), get()) }
     viewModel { TaskEditorViewModel(get(), get(), get(), get(), get()) }
+    viewModel { TodoViewModel(get(), get(), get()) }
+    viewModel { TodoEditorViewModel(get(), get(), get(), get(), get()) }
     viewModel { LogsViewModel(get()) }
     viewModel { SettingsViewModel(get(), get(), get(), get()) }
 }

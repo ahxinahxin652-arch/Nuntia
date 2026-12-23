@@ -24,7 +24,8 @@
     kotlinx.serialization.KSerializer serializer(...);
 }
 
-# Keep Room entities & enums used in TypeConverters
+# Keep Room entities, TodoSubtask Kotlinx serializer & enums used in TypeConverters
+-keep,includedescriptorclasses class com.ahxin.nuntia.core.database.**$$serializer { *; }
 -keep class com.ahxin.nuntia.core.database.** { *; }
 
 # Keep Koin components & ViewModels

@@ -55,4 +55,30 @@ class NotificationIdRegistryTest {
         assertEquals("nuntia_task_1", NotificationIdRegistry.notificationTagForTask(1L))
         assertEquals("nuntia_task_2", NotificationIdRegistry.notificationTagForTask(2L))
     }
+
+    @Test
+    fun `isolates CronTask and TodoItem namespaces even when database row IDs are identical`() {
+        val registry = NotificationIdRegistry(initialSeed = 30_000)
+
+        val (prevTask, taskNotifId) = registry.allocateNext(
+            com.ahxin.nuntia.core.database.ReminderSourceType.CRON_TASK,
+            itemId = 1L
+        )
+        val (prevTodo, todoNotifId) = registry.allocateNext(
+            com.ahxin.nuntia.core.database.ReminderSourceType.TODO_ITEM,
+            itemId = 1L
+        )
+
+        assertNull(prevTask)
+        assertNull(prevTodo)
+        assertNotEquals(taskNotifId, todoNotifId)
+        assertNotEquals(
+            NotificationIdRegistry.notificationTag(com.ahxin.nuntia.core.database.ReminderSourceType.CRON_TASK, 1L),
+            NotificationIdRegistry.notificationTag(com.ahxin.nuntia.core.database.ReminderSourceType.TODO_ITEM, 1L)
+        )
+        assertEquals(
+            "nuntia_todo_1",
+            NotificationIdRegistry.notificationTag(com.ahxin.nuntia.core.database.ReminderSourceType.TODO_ITEM, 1L)
+        )
+    }
 }

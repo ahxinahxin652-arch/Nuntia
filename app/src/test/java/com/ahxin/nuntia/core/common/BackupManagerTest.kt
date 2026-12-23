@@ -8,6 +8,8 @@ import com.ahxin.nuntia.core.database.CronTaskEntity
 import com.ahxin.nuntia.core.database.DismissGestureType
 import com.ahxin.nuntia.core.database.ReminderUiMode
 import com.ahxin.nuntia.core.database.RepeatMode
+import com.ahxin.nuntia.core.database.TodoItemEntity
+import com.ahxin.nuntia.core.database.TodoSubtask
 import com.ahxin.nuntia.core.datastore.UserPreferences
 import com.ahxin.nuntia.ui.theme.AnimationLevel
 import com.ahxin.nuntia.ui.theme.ThemeMode
@@ -58,13 +60,37 @@ class BackupManagerTest {
             reduceFlashMotion = true
         )
 
-        val json = backupManager.exportToJson(tasks, prefs, nowMillis = 123456789L)
+        val todos = listOf(
+            TodoItemEntity(
+                id = 10L,
+                uuid = "uuid-todo-exam",
+                title = "下午期末考试",
+                subtasksJson = TodoItemEntity.encodeSubtasks(
+                    listOf(
+                        TodoSubtask(id = "sub-1", title = "带准考证", isCompleted = true),
+                        TodoSubtask(id = "sub-2", title = "带 2B 铅笔", isCompleted = false)
+                    )
+                ),
+                reminderAt = 1_766_500_000_000L
+            )
+        )
+
+        val json = backupManager.exportToJson(tasks, prefs, todos = todos, nowMillis = 123456789L)
         val decoded = backupManager.decodeFromJson(json).getOrThrow()
 
-        assertEquals(1, decoded.schemaVersion)
+        assertEquals(2, decoded.schemaVersion)
         assertEquals(2, decoded.tasks.size)
+        assertEquals(1, decoded.todos.size)
         assertEquals("uuid-eye-care", decoded.tasks[0].uuid)
         assertEquals("0 8 * * *", decoded.tasks[1].cronExpr)
+        assertEquals("uuid-todo-exam", decoded.todos[0].uuid)
+        assertEquals(2, decoded.todos[0].subtasks.size)
+
+        val restoredTodo = decoded.todos[0].toEntity(nowMillis = 999L)
+        assertEquals(ReminderUiMode.FULLSCREEN_FLASH, restoredTodo.uiMode)
+        assertEquals(2, restoredTodo.parseSubtasks().size)
+        assertTrue(restoredTodo.parseSubtasks()[0].isCompleted)
+        assertFalse(restoredTodo.parseSubtasks()[1].isCompleted)
 
         val restoredTask = decoded.tasks[1].toEntity(nowMillis = 999L)
         assertTrue(restoredTask.bypassDnd)

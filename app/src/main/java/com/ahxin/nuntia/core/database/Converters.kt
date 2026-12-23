@@ -51,4 +51,11 @@ class NuntiaConverters {
     @TypeConverter
     fun toLogResult(value: String): ReminderLogResult =
         runCatching { ReminderLogResult.valueOf(value) }.getOrDefault(ReminderLogResult.AUTO_COMPLETED)
+
+    @TypeConverter
+    fun fromReminderSourceType(value: ReminderSourceType): String = value.name
+
+    @TypeConverter
+    fun toReminderSourceType(value: String): ReminderSourceType =
+        runCatching { ReminderSourceType.valueOf(value) }.getOrDefault(ReminderSourceType.CRON_TASK)
 }

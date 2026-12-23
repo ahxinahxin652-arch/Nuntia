@@ -45,7 +45,8 @@ import com.ahxin.nuntia.feature.logs.LogsScreen
 import com.ahxin.nuntia.feature.onboarding.PrivacyOnboardingScreen
 import com.ahxin.nuntia.feature.settings.PermissionHealthScreen
 import com.ahxin.nuntia.feature.settings.SettingsScreen
-import com.ahxin.nuntia.feature.todo.TodoPlaceholderScreen
+import com.ahxin.nuntia.feature.todo.editor.TodoEditorScreen
+import com.ahxin.nuntia.feature.todo.list.TodoScreen
 import com.ahxin.nuntia.ui.theme.LocalNuntiaMotion
 import com.ahxin.nuntia.ui.theme.NuntiaTheme
 import kotlinx.coroutines.Dispatchers
@@ -57,10 +58,12 @@ private object Routes {
     const val TODO = "todo"
     const val SETTINGS = "settings"
     const val EDITOR = "editor/{taskId}"
+    const val TODO_EDITOR = "todo_editor/{todoId}"
     const val LOGS = "logs"
     const val PERMISSIONS = "permissions"
 
     fun editor(taskId: Long = 0L) = "editor/$taskId"
+    fun todoEditor(todoId: Long = 0L) = "todo_editor/$todoId"
 }
 
 private data class BottomNavTab(
@@ -214,7 +217,10 @@ private fun NuntiaMainApp() {
                 )
             }
             composable(Routes.TODO) {
-                TodoPlaceholderScreen()
+                TodoScreen(
+                    onCreateTodo = { navController.navigate(Routes.todoEditor(0L)) },
+                    onEditTodo = { id -> navController.navigate(Routes.todoEditor(id)) }
+                )
             }
             composable(Routes.SETTINGS) {
                 SettingsScreen(
@@ -229,6 +235,16 @@ private fun NuntiaMainApp() {
                 val taskId = entry.arguments?.getLong("taskId") ?: 0L
                 TaskEditorScreen(
                     taskId = taskId,
+                    onBack = { navController.popBackStack() }
+                )
+            }
+            composable(
+                route = Routes.TODO_EDITOR,
+                arguments = listOf(navArgument("todoId") { type = NavType.LongType })
+            ) { entry ->
+                val todoId = entry.arguments?.getLong("todoId") ?: 0L
+                TodoEditorScreen(
+                    todoId = todoId,
                     onBack = { navController.popBackStack() }
                 )
             }

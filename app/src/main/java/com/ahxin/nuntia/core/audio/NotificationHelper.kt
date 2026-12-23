@@ -11,6 +11,7 @@ import android.media.RingtoneManager
 import androidx.core.app.NotificationCompat
 import com.ahxin.nuntia.MainActivity
 import com.ahxin.nuntia.R
+import com.ahxin.nuntia.core.database.ReminderSourceType
 import com.ahxin.nuntia.core.rom.RomCompatStrategy
 import com.ahxin.nuntia.core.scheduler.ReminderActionReceiver
 import com.ahxin.nuntia.core.scheduler.ReminderForegroundService
@@ -175,15 +176,17 @@ class NotificationHelper(
         taskId: Long,
         title: String,
         content: String,
-        timeoutAfterMs: Long? = null
+        timeoutAfterMs: Long? = null,
+        sourceType: ReminderSourceType = ReminderSourceType.CRON_TASK
     ) {
         postBannerInternal(
             channelId = CHANNEL_REMINDER_POPUP,
-            taskId = taskId,
+            itemId = taskId,
             title = title,
             content = content,
             timeoutAfterMs = timeoutAfterMs,
-            defaultVibratingAlert = false
+            defaultVibratingAlert = false,
+            sourceType = sourceType
         )
     }
 
@@ -193,29 +196,32 @@ class NotificationHelper(
     suspend fun postFallbackAlertBanner(
         taskId: Long,
         title: String,
-        content: String
+        content: String,
+        sourceType: ReminderSourceType = ReminderSourceType.CRON_TASK
     ) {
         postBannerInternal(
             channelId = CHANNEL_FALLBACK_ALERT,
-            taskId = taskId,
+            itemId = taskId,
             title = title,
             content = content,
             timeoutAfterMs = null,
-            defaultVibratingAlert = true
+            defaultVibratingAlert = true,
+            sourceType = sourceType
         )
     }
 
     private suspend fun postBannerInternal(
         channelId: String,
-        taskId: Long,
+        itemId: Long,
         title: String,
         content: String,
         timeoutAfterMs: Long?,
-        defaultVibratingAlert: Boolean
+        defaultVibratingAlert: Boolean,
+        sourceType: ReminderSourceType
     ) {
         ensureChannels()
-        val taskTag = NotificationIdRegistry.notificationTagForTask(taskId)
-        val (previousId, freshId) = idRegistry.allocateNextForTask(taskId)
+        val taskTag = NotificationIdRegistry.notificationTag(sourceType, itemId)
+        val (previousId, freshId) = idRegistry.allocateNext(sourceType, itemId)
 
         var cancelledAny = false
         // 跨进程重启实测清旧：直接扫描系统 NotificationManager 当前活跃通知，精准清除同任务残留旧条
@@ -249,10 +255,11 @@ class NotificationHelper(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val defaultSummary = if (sourceType == ReminderSourceType.TODO_ITEM) "重要待办已到点" else "定时提醒已触发"
         val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(title)
-            .setContentText(content.ifBlank { "定时提醒已触发" })
+            .setContentText(content.ifBlank { defaultSummary })
             .setContentIntent(openApp)
             .setGroup(GROUP_REMINDERS)
             .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_ALL)
@@ -264,6 +271,22 @@ class NotificationHelper(
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+
+        // 待办提醒在通知栏仅提供单一「已完成」按钮，点击后一键级联完成该待办及其所有子任务
+        if (sourceType == ReminderSourceType.TODO_ITEM) {
+            val completeTodoIntent = PendingIntent.getBroadcast(
+                context,
+                (freshId xor 0x1000_0000),
+                Intent(context, ReminderActionReceiver::class.java).apply {
+                    action = ReminderActionReceiver.ACTION_TODO_COMPLETE
+                    putExtra(ReminderForegroundService.EXTRA_TODO_ID, itemId)
+                    putExtra(ReminderActionReceiver.EXTRA_NOTIF_TAG, taskTag)
+                    putExtra(ReminderActionReceiver.EXTRA_NOTIF_ID, freshId)
+                },
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            builder.addAction(0, "✓ 已完成", completeTodoIntent)
+        }
 
         if (defaultVibratingAlert) {
             builder.setDefaults(NotificationCompat.DEFAULT_SOUND or NotificationCompat.DEFAULT_VIBRATE)
@@ -280,7 +303,8 @@ class NotificationHelper(
         taskId: Long,
         title: String,
         content: String,
-        canSnooze: Boolean
+        canSnooze: Boolean,
+        sourceType: ReminderSourceType = ReminderSourceType.CRON_TASK
     ): Notification {
         ensureChannels()
         val alertIntent = Intent(context, ReminderAlertActivity::class.java).apply {
@@ -294,20 +318,16 @@ class NotificationHelper(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val dismissIntent = PendingIntent.getBroadcast(
-            context,
-            21,
-            Intent(context, ReminderActionReceiver::class.java).apply {
-                action = ReminderActionReceiver.ACTION_NOTIFICATION_DISMISS
-                putExtra(ReminderForegroundService.EXTRA_TASK_ID, taskId)
-            },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        val fallbackText = if (sourceType == ReminderSourceType.TODO_ITEM) {
+            "重要待办正在响铃，点击进入全屏或直接标记已完成"
+        } else {
+            "强提醒正在响铃，点击进入全屏界面或直接关闭"
+        }
 
         val builder = NotificationCompat.Builder(context, CHANNEL_FULLSCREEN)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(title)
-            .setContentText(content.ifBlank { "强提醒正在响铃，点击进入全屏界面或直接关闭" })
+            .setContentText(content.ifBlank { fallbackText })
             .setGroup(GROUP_REMINDERS)
             .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_ALL)
             .setPriority(NotificationCompat.PRIORITY_MAX)
@@ -317,19 +337,43 @@ class NotificationHelper(
             .setAutoCancel(false)
             .setContentIntent(fullScreenPendingIntent)
             .setFullScreenIntent(fullScreenPendingIntent, true)
-            .addAction(0, "关闭提醒", dismissIntent)
 
-        if (canSnooze) {
-            val snoozeIntent = PendingIntent.getBroadcast(
+        if (sourceType == ReminderSourceType.TODO_ITEM) {
+            // 待办强闹钟在通知栏仅提供唯一「已完成」按钮，一键完成该待办与全部子任务
+            val completeTodoIntent = PendingIntent.getBroadcast(
                 context,
-                22,
+                23,
                 Intent(context, ReminderActionReceiver::class.java).apply {
-                    action = ReminderActionReceiver.ACTION_NOTIFICATION_SNOOZE
+                    action = ReminderActionReceiver.ACTION_TODO_COMPLETE
+                    putExtra(ReminderForegroundService.EXTRA_TODO_ID, taskId)
+                },
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            builder.addAction(0, "✓ 已完成", completeTodoIntent)
+        } else {
+            val dismissIntent = PendingIntent.getBroadcast(
+                context,
+                21,
+                Intent(context, ReminderActionReceiver::class.java).apply {
+                    action = ReminderActionReceiver.ACTION_NOTIFICATION_DISMISS
                     putExtra(ReminderForegroundService.EXTRA_TASK_ID, taskId)
                 },
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
-            builder.addAction(0, "稍后提醒", snoozeIntent)
+            builder.addAction(0, "关闭提醒", dismissIntent)
+
+            if (canSnooze) {
+                val snoozeIntent = PendingIntent.getBroadcast(
+                    context,
+                    22,
+                    Intent(context, ReminderActionReceiver::class.java).apply {
+                        action = ReminderActionReceiver.ACTION_NOTIFICATION_SNOOZE
+                        putExtra(ReminderForegroundService.EXTRA_TASK_ID, taskId)
+                    },
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                builder.addAction(0, "稍后提醒", snoozeIntent)
+            }
         }
 
         return builder.build()
@@ -339,13 +383,25 @@ class NotificationHelper(
         taskId: Long,
         title: String,
         content: String,
-        canSnooze: Boolean
+        canSnooze: Boolean,
+        sourceType: ReminderSourceType = ReminderSourceType.CRON_TASK
     ) {
-        val notif = buildFullscreenAlertNotification(taskId, title, content, canSnooze)
+        val notif = buildFullscreenAlertNotification(taskId, title, content, canSnooze, sourceType)
         runCatching { nm.notify(NOTIF_ID_FULLSCREEN_ALERT, notif) }
     }
 
     fun cancelFullscreenAlertNotification() {
         runCatching { nm.cancel(NOTIF_ID_FULLSCREEN_ALERT) }
+    }
+
+    fun cancelTodoNotifications(todoId: Long) {
+        val todoTag = NotificationIdRegistry.notificationTag(ReminderSourceType.TODO_ITEM, todoId)
+        runCatching {
+            for (sbn in nm.activeNotifications) {
+                if (sbn.tag == todoTag) {
+                    nm.cancel(sbn.tag, sbn.id)
+                }
+            }
+        }
     }
 }

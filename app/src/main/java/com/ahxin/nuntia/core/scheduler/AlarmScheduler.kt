@@ -12,6 +12,9 @@ import com.ahxin.nuntia.core.database.CronTaskDao
 import com.ahxin.nuntia.core.database.CronTaskEntity
 import com.ahxin.nuntia.core.database.LogRepository
 import com.ahxin.nuntia.core.database.ReminderLogResult
+import com.ahxin.nuntia.core.database.ReminderSourceType
+import com.ahxin.nuntia.core.database.TodoDao
+import com.ahxin.nuntia.core.database.TodoItemEntity
 import com.ahxin.nuntia.core.datastore.UserPreferencesRepository
 import com.ahxin.nuntia.core.diagnostics.TriggerEnvSnapshot
 import kotlinx.coroutines.sync.Mutex
@@ -27,6 +30,7 @@ import kotlinx.coroutines.sync.withLock
 class AlarmScheduler(
     private val context: Context,
     private val taskDao: CronTaskDao,
+    private val todoDao: TodoDao,
     private val prefsRepo: UserPreferencesRepository,
     private val clock: NuntiaClock,
     private val logRepository: LogRepository
@@ -96,7 +100,8 @@ class AlarmScheduler(
         var shouldSyncDaemon = false
         val healed = rescheduleMutex.withLock {
             val enabledTasks = taskDao.getEnabledTasks()
-            if (enabledTasks.isEmpty()) {
+            val pendingTodos = todoDao.getPendingReminderTodos()
+            if (enabledTasks.isEmpty() && pendingTodos.isEmpty()) {
                 if (lastRegisteredAlarmApi != null || lastRegisteredSlots.isNotEmpty()) {
                     cancelAllAlarmSlots()
                 }
@@ -110,13 +115,15 @@ class AlarmScheduler(
                 actualAlarmApi = lastRegisteredAlarmApi,
                 exactAlarmGranted = exactGranted
             )
+            val pendingTodoTimes = pendingTodos.mapNotNull { it.effectivePendingTriggerAt() }
             val selfHealReason = ScheduleSelfHealPolicy.evaluateSelfHealNeeded(
                 enabledTasks = enabledTasks,
                 nowMillis = now,
                 lastRegisteredAlarmApi = lastRegisteredAlarmApi,
                 exactAlarmGranted = exactGranted,
                 expiryThresholdMs = expiryThresholdMs,
-                graceMs = graceMs
+                graceMs = graceMs,
+                pendingOneShotTriggers = pendingTodoTimes
             )
             if (selfHealReason == null) {
                 ScheduleWatchdogScheduler.sync(context, hasEnabledTasks = true)
@@ -128,6 +135,7 @@ class AlarmScheduler(
                 auditDispatchPath = auditDispatchPath,
                 auditDeliveryApi = auditDeliveryApi,
                 preloadedEnabledTasks = enabledTasks,
+                preloadedPendingTodos = pendingTodos,
                 forceReregister = true,
                 selfHealReason = selfHealReason
             )
@@ -164,6 +172,7 @@ class AlarmScheduler(
         auditDispatchPath: String,
         auditDeliveryApi: String,
         preloadedEnabledTasks: List<CronTaskEntity>? = null,
+        preloadedPendingTodos: List<TodoItemEntity>? = null,
         forceReregister: Boolean = false,
         selfHealReason: SelfHealReason? = null
     ): Boolean {
@@ -182,7 +191,8 @@ class AlarmScheduler(
         )
 
         val enabledTasks = preloadedEnabledTasks ?: taskDao.getEnabledTasks()
-        if (enabledTasks.isEmpty()) {
+        val pendingTodos = preloadedPendingTodos ?: todoDao.getPendingReminderTodos()
+        if (enabledTasks.isEmpty() && pendingTodos.isEmpty()) {
             cancelAllAlarmSlots()
             ScheduleWatchdogScheduler.sync(context, hasEnabledTasks = false)
             return syncDaemonNotification && prefs.keepAliveServiceEnabled
@@ -282,12 +292,50 @@ class AlarmScheduler(
             )
         }
 
+        val activeOneShotTriggers = mutableListOf<Long>()
+        for (todo in pendingTodos) {
+            val remindAt = todo.effectivePendingTriggerAt() ?: continue
+            when (ScheduleSelfHealPolicy.classifyTriggerTimestamp(remindAt, now, expiryThresholdMs)) {
+                TaskScheduleAction.INITIALIZE_MISSING -> Unit
+                TaskScheduleAction.EXPIRE_AND_ADVANCE -> {
+                    val audit = ScheduleSelfHealPolicy.buildPendingTodoMissedAudit(
+                        todo = todo,
+                        nowMillis = now,
+                        zoneId = zone,
+                        expiryThresholdMs = expiryThresholdMs
+                    )
+                    if (audit != null) {
+                        logRepository.recordLog(
+                            taskId = null,
+                            todoId = todo.id,
+                            sourceType = ReminderSourceType.TODO_ITEM,
+                            taskTitle = audit.taskTitle,
+                            scheduledAt = audit.scheduledAt,
+                            triggeredAt = now,
+                            result = ReminderLogResult.MISSED,
+                            detailNote = audit.detailNote,
+                            dispatchPath = auditDispatchPath,
+                            actualAlarmApi = lastRegisteredAlarmApi ?: effectiveAuditApi,
+                            deliveryApi = auditDeliveryApi
+                        )
+                    }
+                    // 标记已过触发点不再重复挂闹钟，但保留 isCompleted=false 使待办在列表中醒目呈现为「已逾期」
+                    todoDao.updateReminderFired(todo.id, true, now)
+                }
+                TaskScheduleAction.KEEP_FUTURE,
+                TaskScheduleAction.KEEP_IN_FLIGHT_OR_DUE -> {
+                    activeOneShotTriggers.add(remindAt)
+                }
+            }
+        }
+
         val plannedSlots = AlarmSlotPlanner.planUpcomingSlots(
             tasks = updatedTasks,
             nowMillis = now,
             zoneId = zone,
             policy = policy,
-            maxSlots = MAX_ALARM_SLOTS
+            maxSlots = MAX_ALARM_SLOTS,
+            oneShotTriggers = activeOneShotTriggers
         )
 
         if (plannedSlots.isEmpty()) {
@@ -316,7 +364,8 @@ class AlarmScheduler(
                     requestCode = REQUEST_CODE_ALARM_SLOT_BASE + slotIndex,
                     exactGranted = exactGranted,
                     slotIndex = slotIndex,
-                    testTaskId = null
+                    testTaskId = null,
+                    testTodoId = null
                 )
                 if (slotIndex == 0) {
                     primaryRegistered = ok
@@ -356,9 +405,24 @@ class AlarmScheduler(
             requestCode = REQUEST_CODE_TEST_ALARM,
             exactGranted = exactGranted,
             slotIndex = null,
-            testTaskId = taskId
+            testTaskId = taskId,
+            testTodoId = null
         )
         // 测试触发返回值沿用「是否走了精确闹钟」语义，供首页 Snackbar 提示用户是否可能略有延迟
+        return ok && exactGranted
+    }
+
+    override fun scheduleTodoTestTrigger(todoId: Long, delayMs: Long): Boolean {
+        val triggerAt = clock.nowMillis() + delayMs.coerceAtLeast(1_000L)
+        val exactGranted = canScheduleExactAlarms()
+        val ok = scheduleSlotInternal(
+            triggerAtMillis = triggerAt,
+            requestCode = REQUEST_CODE_TEST_ALARM,
+            exactGranted = exactGranted,
+            slotIndex = null,
+            testTaskId = null,
+            testTodoId = todoId
+        )
         return ok && exactGranted
     }
 
@@ -367,7 +431,8 @@ class AlarmScheduler(
         requestCode: Int,
         exactGranted: Boolean,
         slotIndex: Int?,
-        testTaskId: Long?
+        testTaskId: Long?,
+        testTodoId: Long?
     ): Boolean {
         val invokedApi = if (exactGranted) {
             TriggerEnvSnapshot.API_SET_ALARM_CLOCK
@@ -384,6 +449,9 @@ class AlarmScheduler(
             }
             if (testTaskId != null) {
                 putExtra(AlarmReceiver.EXTRA_TEST_TASK_ID, testTaskId)
+            }
+            if (testTodoId != null) {
+                putExtra(AlarmReceiver.EXTRA_TEST_TODO_ID, testTodoId)
             }
         }
         val pi = PendingIntent.getBroadcast(

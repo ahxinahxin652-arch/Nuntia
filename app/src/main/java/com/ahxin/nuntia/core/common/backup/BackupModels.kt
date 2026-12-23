@@ -2,12 +2,15 @@ package com.ahxin.nuntia.core.common.backup
 
 import com.ahxin.nuntia.core.database.AudioChannel
 import com.ahxin.nuntia.core.database.AudioType
+import com.ahxin.nuntia.core.database.BuiltInSound
 import com.ahxin.nuntia.core.database.CallConflictPolicy
 import com.ahxin.nuntia.core.database.CronTaskEntity
 import com.ahxin.nuntia.core.database.DismissGestureType
 import com.ahxin.nuntia.core.database.PopupDismissMode
 import com.ahxin.nuntia.core.database.ReminderUiMode
 import com.ahxin.nuntia.core.database.RepeatMode
+import com.ahxin.nuntia.core.database.TodoItemEntity
+import com.ahxin.nuntia.core.database.TodoSubtask
 import com.ahxin.nuntia.core.database.VibrationPattern
 import com.ahxin.nuntia.core.database.VolumeKeyAction
 import com.ahxin.nuntia.core.datastore.UserPreferences
@@ -17,10 +20,46 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class NuntiaBackupPayload(
-    val schemaVersion: Int = 1,
+    val schemaVersion: Int = 2,
     val exportedAtMillis: Long,
     val tasks: List<CronTaskBackupDto>,
+    val todos: List<TodoItemBackupDto> = emptyList(),
     val preferences: PreferencesBackupDto? = null
+)
+
+@Serializable
+data class TodoSubtaskBackupDto(
+    val id: String,
+    val title: String,
+    val isCompleted: Boolean = false
+)
+
+@Serializable
+data class TodoItemBackupDto(
+    val uuid: String,
+    val title: String,
+    val subtasks: List<TodoSubtaskBackupDto> = emptyList(),
+    val reminderAt: Long? = null,
+    val reminderFired: Boolean = false,
+    val bypassDnd: Boolean = true,
+    val repeatMode: String = RepeatMode.INFINITE.name,
+    val repeatCount: Int = 2,
+    val repeatIntervalMs: Long = 1_000L,
+    val audioType: String = AudioType.BUILT_IN.name,
+    val audioUri: String? = BuiltInSound.ALARM_BELL.key,
+    val audioChannel: String = AudioChannel.ALARM.name,
+    val volumeRatio: Float = 1.0f,
+    val fadeInMs: Long = 0L,
+    val vibrateEnabled: Boolean = true,
+    val vibrationPattern: String = VibrationPattern.LONG.name,
+    val uiMode: String = ReminderUiMode.FULLSCREEN_FLASH.name,
+    val showSilentNotification: Boolean = true,
+    val popupDismissMode: String = PopupDismissMode.FIXED_DURATION.name,
+    val popupDurationMs: Long = 3_000L,
+    val autoStopTimeoutMs: Long = 300_000L,
+    val isCompleted: Boolean = false,
+    val completedAt: Long? = null,
+    val sortOrder: Int = 0
 )
 
 @Serializable
@@ -140,6 +179,66 @@ fun UserPreferences.toBackupDto(): PreferencesBackupDto = PreferencesBackupDto(
     callConflictPolicy = callConflictPolicy.name,
     allowFullscreenWhenUnlocked = allowFullscreenWhenUnlocked
 )
+
+fun TodoItemEntity.toBackupDto(): TodoItemBackupDto = TodoItemBackupDto(
+    uuid = uuid,
+    title = title,
+    subtasks = parseSubtasks().map { TodoSubtaskBackupDto(id = it.id, title = it.title, isCompleted = it.isCompleted) },
+    reminderAt = reminderAt,
+    reminderFired = reminderFired,
+    bypassDnd = bypassDnd,
+    repeatMode = repeatMode.name,
+    repeatCount = repeatCount,
+    repeatIntervalMs = repeatIntervalMs,
+    audioType = audioType.name,
+    audioUri = audioUri,
+    audioChannel = audioChannel.name,
+    volumeRatio = volumeRatio,
+    fadeInMs = fadeInMs,
+    vibrateEnabled = vibrateEnabled,
+    vibrationPattern = vibrationPattern.name,
+    uiMode = uiMode.name,
+    showSilentNotification = showSilentNotification,
+    popupDismissMode = popupDismissMode.name,
+    popupDurationMs = popupDurationMs,
+    autoStopTimeoutMs = autoStopTimeoutMs,
+    isCompleted = isCompleted,
+    completedAt = completedAt,
+    sortOrder = sortOrder
+)
+
+fun TodoItemBackupDto.toEntity(existingId: Long = 0L, nowMillis: Long): TodoItemEntity = TodoItemEntity(
+    id = existingId,
+    uuid = uuid,
+    title = title,
+    subtasksJson = TodoItemEntity.encodeSubtasks(
+        subtasks.map { TodoSubtask(id = it.id, title = it.title, isCompleted = it.isCompleted) }
+    ),
+    reminderAt = reminderAt,
+    reminderFired = reminderFired || (reminderAt != null && reminderAt < nowMillis && isCompleted),
+    bypassDnd = bypassDnd,
+    repeatMode = runCatching { RepeatMode.valueOf(repeatMode) }.getOrDefault(RepeatMode.INFINITE),
+    repeatCount = repeatCount,
+    repeatIntervalMs = repeatIntervalMs,
+    audioType = runCatching { AudioType.valueOf(audioType) }.getOrDefault(AudioType.BUILT_IN),
+    audioUri = audioUri,
+    audioChannel = runCatching { AudioChannel.valueOf(audioChannel) }.getOrDefault(AudioChannel.ALARM),
+    volumeRatio = volumeRatio,
+    fadeInMs = fadeInMs,
+    vibrateEnabled = vibrateEnabled,
+    vibrationPattern = runCatching { VibrationPattern.valueOf(vibrationPattern) }.getOrDefault(VibrationPattern.LONG),
+    uiMode = runCatching { ReminderUiMode.valueOf(uiMode) }.getOrDefault(ReminderUiMode.FULLSCREEN_FLASH),
+    showSilentNotification = showSilentNotification,
+    popupDismissMode = runCatching { PopupDismissMode.valueOf(popupDismissMode) }.getOrDefault(PopupDismissMode.FIXED_DURATION),
+    popupDurationMs = popupDurationMs,
+    autoStopTimeoutMs = autoStopTimeoutMs,
+    isCompleted = isCompleted,
+    completedAt = completedAt,
+    sortOrder = sortOrder,
+    createdAt = nowMillis,
+    updatedAt = nowMillis,
+    isDeleted = false
+).enforceConstraints()
 
 fun PreferencesBackupDto.toUserPreferences(): UserPreferences = UserPreferences(
     privacyAccepted = true,

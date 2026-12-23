@@ -24,6 +24,7 @@ class AlarmReceiver : BroadcastReceiver(), KoinComponent {
         const val ACTION_ALARM_TRIGGERED = "com.ahxin.nuntia.action.ALARM_TRIGGERED"
         const val EXTRA_SCHEDULED_AT = "extra_scheduled_at"
         const val EXTRA_TEST_TASK_ID = "extra_test_task_id"
+        const val EXTRA_TEST_TODO_ID = "extra_test_todo_id"
         const val EXTRA_ALARM_API = "extra_alarm_api"
         const val EXTRA_ALARM_SLOT_INDEX = "extra_alarm_slot_index"
     }
@@ -35,16 +36,17 @@ class AlarmReceiver : BroadcastReceiver(), KoinComponent {
         if (intent.action != ACTION_ALARM_TRIGGERED) return
         val scheduledAt = intent.getLongExtra(EXTRA_SCHEDULED_AT, System.currentTimeMillis())
         val testTaskId = intent.getLongExtra(EXTRA_TEST_TASK_ID, -1L).takeIf { it > 0L }
+        val testTodoId = intent.getLongExtra(EXTRA_TEST_TODO_ID, -1L).takeIf { it > 0L }
         val alarmApi = intent.getStringExtra(EXTRA_ALARM_API)
         val alarmSlotIndex = intent.getIntExtra(EXTRA_ALARM_SLOT_INDEX, -1).takeIf { it >= 0 }
 
         // 系统 AlarmManager 已消费本次槽位 PendingIntent，立即失效内存差量缓存防止后续重排误跳过
-        if (testTaskId == null) {
+        if (testTaskId == null && testTodoId == null) {
             alarmScheduler.onAlarmSlotConsumed()
         }
 
         // 优先进程内热分发：常驻守护存活时零冷启动延迟、零后台启动 FGS 异常
-        if (ReminderForegroundService.dispatchAlarmIfAlive(scheduledAt, testTaskId, alarmApi, alarmSlotIndex)) {
+        if (ReminderForegroundService.dispatchAlarmIfAlive(scheduledAt, testTaskId, alarmApi, alarmSlotIndex, testTodoId)) {
             return
         }
 
@@ -60,6 +62,9 @@ class AlarmReceiver : BroadcastReceiver(), KoinComponent {
             }
             if (testTaskId != null) {
                 putExtra(ReminderForegroundService.EXTRA_TEST_TASK_ID, testTaskId)
+            }
+            if (testTodoId != null) {
+                putExtra(ReminderForegroundService.EXTRA_TEST_TODO_ID, testTodoId)
             }
         }
 
@@ -77,7 +82,8 @@ class AlarmReceiver : BroadcastReceiver(), KoinComponent {
                         testTaskId = testTaskId,
                         alarmApi = alarmApi,
                         alarmSlotIndex = alarmSlotIndex,
-                        reasonSummary = err.javaClass.simpleName
+                        reasonSummary = err.javaClass.simpleName,
+                        testTodoId = testTodoId
                     )
                 } finally {
                     AlarmWakeLockBridge.release()
