@@ -33,9 +33,7 @@ import androidx.compose.material.icons.rounded.SwipeRight
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -43,7 +41,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -69,6 +66,8 @@ import com.ahxin.nuntia.core.database.VolumeKeyAction
 import com.ahxin.nuntia.core.datastore.UserPreferences
 import com.ahxin.nuntia.core.rom.RomStrategyProvider
 import com.ahxin.nuntia.ui.components.DndSleepDial
+import com.ahxin.nuntia.ui.components.LocalNuntiaSnackbarHostState
+import com.ahxin.nuntia.ui.components.NuntiaBottomSheet
 import com.ahxin.nuntia.ui.components.NuntiaTabTopBar
 import com.ahxin.nuntia.ui.components.SettingsGroupCard
 import com.ahxin.nuntia.ui.components.SettingsRowItem
@@ -91,7 +90,6 @@ private enum class SettingsSheet {
  * Xiaomi Notes inspired minimalist Settings screen:
  * Clean grouped rounded cards, strictly one setting menu per row.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     onOpenLogs: () -> Unit,
@@ -101,7 +99,9 @@ fun SettingsScreen(
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val prefs = state.preferences
-    val snackbarHostState = remember { SnackbarHostState() }
+    val sharedSnackbarHostState = LocalNuntiaSnackbarHostState.current
+    val localSnackbarHostState = remember { SnackbarHostState() }
+    val snackbarHostState = sharedSnackbarHostState ?: localSnackbarHostState
     val scope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
 
@@ -146,7 +146,11 @@ fun SettingsScreen(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0.dp),
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = {
+            if (sharedSnackbarHostState == null) {
+                SnackbarHost(localSnackbarHostState)
+            }
+        },
         topBar = {
             NuntiaTabTopBar(
                 title = "设置",
@@ -302,9 +306,8 @@ fun SettingsScreen(
 
     // Interactive Bottom Sheets
     activeSheet?.let { sheet ->
-        ModalBottomSheet(
-            onDismissRequest = { activeSheet = null },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        NuntiaBottomSheet(
+            onDismissRequest = { activeSheet = null }
         ) {
             Column(
                 modifier = Modifier

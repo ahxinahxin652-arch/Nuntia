@@ -30,17 +30,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -62,6 +59,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ahxin.nuntia.core.database.ReminderLogEntity
 import com.ahxin.nuntia.core.database.ReminderLogResult
 import com.ahxin.nuntia.core.diagnostics.TriggerEnvSnapshot
+import com.ahxin.nuntia.ui.components.NuntiaBottomSheet
 import com.ahxin.nuntia.ui.components.NuntiaSubTopBar
 import com.ahxin.nuntia.ui.theme.StatusError
 import com.ahxin.nuntia.ui.theme.StatusSuccess
@@ -74,7 +72,6 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LogsScreen(
     onBack: () -> Unit,
@@ -386,9 +383,8 @@ fun LogsScreen(
         val schedFull = Instant.ofEpochMilli(log.scheduledAt).atZone(zone).format(detailTimeFmt)
         val trigFull = Instant.ofEpochMilli(log.triggeredAt).atZone(zone).format(detailTimeFmt)
 
-        ModalBottomSheet(
-            onDismissRequest = { selectedLog = null },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        NuntiaBottomSheet(
+            onDismissRequest = { selectedLog = null }
         ) {
             Column(
                 modifier = Modifier
@@ -545,9 +541,8 @@ fun LogsScreen(
     }
 
     if (showExportSheet) {
-        ModalBottomSheet(
-            onDismissRequest = { showExportSheet = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        NuntiaBottomSheet(
+            onDismissRequest = { showExportSheet = false }
         ) {
             Column(
                 modifier = Modifier

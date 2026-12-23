@@ -17,10 +17,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -47,6 +51,8 @@ import com.ahxin.nuntia.feature.settings.PermissionHealthScreen
 import com.ahxin.nuntia.feature.settings.SettingsScreen
 import com.ahxin.nuntia.feature.todo.editor.TodoEditorScreen
 import com.ahxin.nuntia.feature.todo.list.TodoScreen
+import com.ahxin.nuntia.ui.components.LocalNuntiaSnackbarHostState
+import com.ahxin.nuntia.ui.components.NuntiaAddFab
 import com.ahxin.nuntia.ui.theme.LocalNuntiaMotion
 import com.ahxin.nuntia.ui.theme.NuntiaTheme
 import kotlinx.coroutines.Dispatchers
@@ -142,117 +148,133 @@ private fun NuntiaMainApp() {
     )
     val tabRouteSet = setOf(Routes.TASKS, Routes.TODO, Routes.SETTINGS)
     val showBottomBar = currentRoute in tabRouteSet
+    val showAddFab = currentRoute == Routes.TASKS || currentRoute == Routes.TODO
+    val sharedSnackbarHostState = remember { SnackbarHostState() }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        bottomBar = {
-            if (showBottomBar) {
-                NavigationBar(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 0.dp
-                ) {
-                    bottomTabs.forEach { tab ->
-                        NavigationBarItem(
-                            selected = currentRoute == tab.route,
-                            onClick = {
-                                if (currentRoute != tab.route) {
-                                    navController.navigate(tab.route) {
-                                        popUpTo(navController.graph.findStartDestination().id) {
-                                            saveState = true
+    CompositionLocalProvider(LocalNuntiaSnackbarHostState provides sharedSnackbarHostState) {
+        Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
+            snackbarHost = { SnackbarHost(sharedSnackbarHostState) },
+            floatingActionButton = {
+                NuntiaAddFab(
+                    visible = showAddFab,
+                    contentDescription = if (currentRoute == Routes.TODO) "新建待办" else "新建任务",
+                    onClick = {
+                        when (currentRoute) {
+                            Routes.TASKS -> navController.navigate(Routes.editor(0L))
+                            Routes.TODO -> navController.navigate(Routes.todoEditor(0L))
+                        }
+                    }
+                )
+            },
+            bottomBar = {
+                if (showBottomBar) {
+                    NavigationBar(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        tonalElevation = 0.dp
+                    ) {
+                        bottomTabs.forEach { tab ->
+                            NavigationBarItem(
+                                selected = currentRoute == tab.route,
+                                onClick = {
+                                    if (currentRoute != tab.route) {
+                                        navController.navigate(tab.route) {
+                                            popUpTo(navController.graph.findStartDestination().id) {
+                                                saveState = true
+                                            }
+                                            launchSingleTop = true
+                                            restoreState = true
                                         }
-                                        launchSingleTop = true
-                                        restoreState = true
                                     }
-                                }
-                            },
-                            icon = { Icon(tab.icon, contentDescription = tab.label) },
-                            label = { Text(tab.label) }
-                        )
+                                },
+                                icon = { Icon(tab.icon, contentDescription = tab.label) },
+                                label = { Text(tab.label) }
+                            )
+                        }
                     }
                 }
             }
-        }
-    ) { innerPadding ->
-        NavHost(
-            navController = navController,
-            startDestination = Routes.TASKS,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            // 统一全局动效：一级 Tab 快退后显零重影，二级页平滑侧滑
-            enterTransition = {
-                if (targetState.destination.route in tabRouteSet && initialState.destination.route in tabRouteSet) {
-                    motion.tabEnterTransition()
-                } else {
-                    motion.subScreenEnterTransition()
+        ) { innerPadding ->
+            NavHost(
+                navController = navController,
+                startDestination = Routes.TASKS,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+                // 统一全局动效：一级 Tab 快退后显零重影，二级页平滑侧滑
+                enterTransition = {
+                    if (targetState.destination.route in tabRouteSet && initialState.destination.route in tabRouteSet) {
+                        motion.tabEnterTransition()
+                    } else {
+                        motion.subScreenEnterTransition()
+                    }
+                },
+                exitTransition = {
+                    if (targetState.destination.route in tabRouteSet && initialState.destination.route in tabRouteSet) {
+                        motion.tabExitTransition()
+                    } else {
+                        motion.subScreenExitTransition()
+                    }
+                },
+                popEnterTransition = {
+                    if (targetState.destination.route in tabRouteSet && initialState.destination.route in tabRouteSet) {
+                        motion.tabEnterTransition()
+                    } else {
+                        motion.subScreenPopEnterTransition()
+                    }
+                },
+                popExitTransition = {
+                    if (targetState.destination.route in tabRouteSet && initialState.destination.route in tabRouteSet) {
+                        motion.tabExitTransition()
+                    } else {
+                        motion.subScreenPopExitTransition()
+                    }
                 }
-            },
-            exitTransition = {
-                if (targetState.destination.route in tabRouteSet && initialState.destination.route in tabRouteSet) {
-                    motion.tabExitTransition()
-                } else {
-                    motion.subScreenExitTransition()
+            ) {
+                composable(Routes.TASKS) {
+                    HomeScreen(
+                        onEditTask = { id -> navController.navigate(Routes.editor(id)) },
+                        onOpenPermissions = { navController.navigate(Routes.PERMISSIONS) }
+                    )
                 }
-            },
-            popEnterTransition = {
-                if (targetState.destination.route in tabRouteSet && initialState.destination.route in tabRouteSet) {
-                    motion.tabEnterTransition()
-                } else {
-                    motion.subScreenPopEnterTransition()
+                composable(Routes.TODO) {
+                    TodoScreen(
+                        onCreateTodo = { navController.navigate(Routes.todoEditor(0L)) },
+                        onEditTodo = { id -> navController.navigate(Routes.todoEditor(id)) }
+                    )
                 }
-            },
-            popExitTransition = {
-                if (targetState.destination.route in tabRouteSet && initialState.destination.route in tabRouteSet) {
-                    motion.tabExitTransition()
-                } else {
-                    motion.subScreenPopExitTransition()
+                composable(Routes.SETTINGS) {
+                    SettingsScreen(
+                        onOpenLogs = { navController.navigate(Routes.LOGS) },
+                        onOpenPermissions = { navController.navigate(Routes.PERMISSIONS) }
+                    )
                 }
-            }
-        ) {
-            composable(Routes.TASKS) {
-                HomeScreen(
-                    onCreateTask = { navController.navigate(Routes.editor(0L)) },
-                    onEditTask = { id -> navController.navigate(Routes.editor(id)) },
-                    onOpenPermissions = { navController.navigate(Routes.PERMISSIONS) }
-                )
-            }
-            composable(Routes.TODO) {
-                TodoScreen(
-                    onCreateTodo = { navController.navigate(Routes.todoEditor(0L)) },
-                    onEditTodo = { id -> navController.navigate(Routes.todoEditor(id)) }
-                )
-            }
-            composable(Routes.SETTINGS) {
-                SettingsScreen(
-                    onOpenLogs = { navController.navigate(Routes.LOGS) },
-                    onOpenPermissions = { navController.navigate(Routes.PERMISSIONS) }
-                )
-            }
-            composable(
-                route = Routes.EDITOR,
-                arguments = listOf(navArgument("taskId") { type = NavType.LongType })
-            ) { entry ->
-                val taskId = entry.arguments?.getLong("taskId") ?: 0L
-                TaskEditorScreen(
-                    taskId = taskId,
-                    onBack = { navController.popBackStack() }
-                )
-            }
-            composable(
-                route = Routes.TODO_EDITOR,
-                arguments = listOf(navArgument("todoId") { type = NavType.LongType })
-            ) { entry ->
-                val todoId = entry.arguments?.getLong("todoId") ?: 0L
-                TodoEditorScreen(
-                    todoId = todoId,
-                    onBack = { navController.popBackStack() }
-                )
-            }
-            composable(Routes.LOGS) {
-                LogsScreen(onBack = { navController.popBackStack() })
-            }
-            composable(Routes.PERMISSIONS) {
-                PermissionHealthScreen(onBack = { navController.popBackStack() })
+                composable(
+                    route = Routes.EDITOR,
+                    arguments = listOf(navArgument("taskId") { type = NavType.LongType })
+                ) { entry ->
+                    val taskId = entry.arguments?.getLong("taskId") ?: 0L
+                    TaskEditorScreen(
+                        taskId = taskId,
+                        onBack = { navController.popBackStack() }
+                    )
+                }
+                composable(
+                    route = Routes.TODO_EDITOR,
+                    arguments = listOf(navArgument("todoId") { type = NavType.LongType })
+                ) { entry ->
+                    val todoId = entry.arguments?.getLong("todoId") ?: 0L
+                    TodoEditorScreen(
+                        todoId = todoId,
+                        onBack = { navController.popBackStack() }
+                    )
+                }
+                composable(Routes.LOGS) {
+                    LogsScreen(onBack = { navController.popBackStack() })
+                }
+                composable(Routes.PERMISSIONS) {
+                    PermissionHealthScreen(onBack = { navController.popBackStack() })
+                }
             }
         }
     }

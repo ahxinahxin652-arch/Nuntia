@@ -4,6 +4,17 @@
 
 ---
 
+## v2.0.1（2026-12-23）· 小迭代
+### 新增（Added）
+- **全应用统一自定义底部抽屉组件（`NuntiaBottomSheet`）**：
+  - 彻底替换全应用 6 个页面共 8 处 Material 3 原生 `ModalBottomSheet`，将垂直拖拽偏移量严格单向钳制在 `[0, +∞)`，消除抽屉上拉到顶后往上弹起再回落的弹性过冲手感；兼容内部长列表滚动（日志详情）与环形免打扰表盘（`DndSleepDial`）拖拽手势，入场/退场时长统一遵循 `LocalNuntiaMotion`。
+- **全应用统一单行定高输入组件（`NuntiaSingleLineTextField` / `NuntiaOutlinedSingleLineTextField`）**：
+  - 统一收敛定时任务编辑页（标题、补充说明、Cron 规则）与待办编辑页（待办标题、子任务项）全部 5 处输入框，允许占位提示语与输入文本采用不同字号/字族，但通过外层固定高度、严格单行约束（禁止折行及自动过滤换行符）与占位符单行省略，彻底消除输入前后及长提示语导致的输入框高度跳动。
+- **全应用统一无闪白添加悬浮按钮组件（`NuntiaAddFab`）**：
+  - 将「任务 / 待办」右下角添加按钮抽离为唯一可复用组件并托管于顶层宿主 `Scaffold`（配套共享 `LocalNuntiaSnackbarHostState` 协调防遮挡），在「流畅 / 极速」动画档位下切换一级 Tab 时完全免疫页面淡出/延迟淡入，彻底消除右下角添加按钮闪白出现的问题，同时完整保留按钮自身按压水波纹与抬升阴影交互动画。
+
+---
+
 ## v2.0.0（2026-12-23）· 大迭代
 ### 新增（Added）
 - **全新独立「待办（Todo）」核心业务模块（`TodoScreen` / `TodoViewModel` / `TodoEditorScreen` / `TodoEditorViewModel`）**：

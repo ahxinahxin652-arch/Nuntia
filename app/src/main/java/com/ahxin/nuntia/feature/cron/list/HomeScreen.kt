@@ -21,23 +21,18 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.PauseCircleOutline
 import androidx.compose.material.icons.rounded.PlayCircleOutline
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -61,7 +56,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ahxin.nuntia.core.cron.CronTemplates
 import com.ahxin.nuntia.core.database.ReminderUiMode
 import com.ahxin.nuntia.feature.settings.PermissionChecker
-import com.ahxin.nuntia.feature.settings.PermissionHealthStatus
+import com.ahxin.nuntia.ui.components.LocalNuntiaSnackbarHostState
+import com.ahxin.nuntia.ui.components.NuntiaBottomSheet
 import com.ahxin.nuntia.ui.components.NuntiaTabTopBar
 import com.ahxin.nuntia.ui.theme.StatusWarning
 import kotlinx.coroutines.launch
@@ -70,17 +66,17 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
-    onCreateTask: () -> Unit,
     onEditTask: (Long) -> Unit,
     onOpenPermissions: () -> Unit,
     viewModel: HomeViewModel = koinViewModel()
 ) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val snackbarHostState = remember { SnackbarHostState() }
+    val sharedSnackbarHostState = LocalNuntiaSnackbarHostState.current
+    val localSnackbarHostState = remember { SnackbarHostState() }
+    val snackbarHostState = sharedSnackbarHostState ?: localSnackbarHostState
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
 
@@ -114,7 +110,11 @@ fun HomeScreen(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0.dp),
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = {
+            if (sharedSnackbarHostState == null) {
+                SnackbarHost(localSnackbarHostState)
+            }
+        },
         topBar = {
             NuntiaTabTopBar(
                 title = "任务",
@@ -135,16 +135,6 @@ fun HomeScreen(
                     }
                 }
             )
-        },
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = onCreateTask,
-                shape = CircleShape,
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
-            ) {
-                Icon(Icons.Rounded.Add, contentDescription = "新建任务")
-            }
         }
     ) { innerPadding ->
         Column(
@@ -239,9 +229,8 @@ fun HomeScreen(
 
     // Pause duration BottomSheet
     if (showPauseSheet) {
-        ModalBottomSheet(
-            onDismissRequest = { showPauseSheet = false },
-            sheetState = rememberModalBottomSheetState()
+        NuntiaBottomSheet(
+            onDismissRequest = { showPauseSheet = false }
         ) {
             Column(
                 modifier = Modifier
@@ -271,9 +260,8 @@ fun HomeScreen(
 
     // Task secondary actions BottomSheet (keeps home cards clean!)
     actionTask?.let { selected ->
-        ModalBottomSheet(
-            onDismissRequest = { actionTask = null },
-            sheetState = rememberModalBottomSheetState()
+        NuntiaBottomSheet(
+            onDismissRequest = { actionTask = null }
         ) {
             Column(
                 modifier = Modifier

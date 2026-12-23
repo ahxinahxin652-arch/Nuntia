@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
@@ -37,19 +36,15 @@ import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -61,7 +56,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -75,6 +69,9 @@ import com.ahxin.nuntia.core.database.AudioType
 import com.ahxin.nuntia.core.database.BuiltInSound
 import com.ahxin.nuntia.core.database.PopupDismissMode
 import com.ahxin.nuntia.core.database.VibrationPattern
+import com.ahxin.nuntia.ui.components.NuntiaBottomSheet
+import com.ahxin.nuntia.ui.components.NuntiaOutlinedSingleLineTextField
+import com.ahxin.nuntia.ui.components.NuntiaSingleLineTextField
 import com.ahxin.nuntia.ui.components.NuntiaSubTopBar
 import com.ahxin.nuntia.ui.components.SettingsGroupCard
 import com.ahxin.nuntia.ui.components.SettingsRowItem
@@ -97,7 +94,6 @@ private enum class EditorSheet {
  * @author Ahxin
  * @date 2026-11-24
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TaskEditorScreen(
     taskId: Long,
@@ -208,49 +204,30 @@ fun TaskEditorScreen(
             // 标题与正文卡片
             SettingsGroupCard {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    BasicTextField(
+                    NuntiaSingleLineTextField(
                         value = state.title,
                         onValueChange = viewModel::updateTitle,
-                        singleLine = true,
+                        placeholder = "提醒标题",
+                        fixedHeight = 28.dp,
                         textStyle = MaterialTheme.typography.titleMedium.copy(
                             color = MaterialTheme.colorScheme.onSurface
                         ),
-                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                        modifier = Modifier.fillMaxWidth(),
-                        decorationBox = { inner ->
-                            if (state.title.isEmpty()) {
-                                Text(
-                                    "提醒标题",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                                )
-                            }
-                            inner()
-                        }
+                        placeholderStyle = MaterialTheme.typography.titleMedium
                     )
                     HorizontalDivider(
                         modifier = Modifier.padding(vertical = 12.dp),
                         thickness = 0.5.dp,
                         color = MaterialTheme.colorScheme.outlineVariant
                     )
-                    BasicTextField(
+                    NuntiaSingleLineTextField(
                         value = state.content,
                         onValueChange = viewModel::updateContent,
+                        placeholder = "补充正文说明（选填）",
+                        fixedHeight = 24.dp,
                         textStyle = MaterialTheme.typography.bodyMedium.copy(
                             color = MaterialTheme.colorScheme.onSurface
                         ),
-                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                        modifier = Modifier.fillMaxWidth(),
-                        decorationBox = { inner ->
-                            if (state.content.isEmpty()) {
-                                Text(
-                                    "补充正文说明（选填）",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                                )
-                            }
-                            inner()
-                        }
+                        placeholderStyle = MaterialTheme.typography.bodyMedium
                     )
                 }
             }
@@ -283,15 +260,18 @@ fun TaskEditorScreen(
                     }
 
                     if (!state.isVisualMode) {
-                        OutlinedTextField(
+                        NuntiaOutlinedSingleLineTextField(
                             value = state.cronExpr,
                             onValueChange = viewModel::updateCronExpr,
-                            singleLine = true,
+                            placeholder = "分 时 日 月 周，如 */20 9-22 * * *",
+                            fixedHeight = 52.dp,
                             isError = state.validation !is CronValidationResult.Valid,
-                            textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
-                            placeholder = { Text("分 时 日 月 周，如 */20 9-22 * * *") },
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.fillMaxWidth()
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontFamily = FontFamily.Monospace
+                            ),
+                            placeholderStyle = MaterialTheme.typography.bodyMedium,
+                            shape = RoundedCornerShape(14.dp)
                         )
                     } else {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -475,9 +455,8 @@ fun TaskEditorScreen(
     }
 
     activeSheet?.let { sheet ->
-        ModalBottomSheet(
-            onDismissRequest = { activeSheet = null },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        NuntiaBottomSheet(
+            onDismissRequest = { activeSheet = null }
         ) {
             Column(
                 modifier = Modifier

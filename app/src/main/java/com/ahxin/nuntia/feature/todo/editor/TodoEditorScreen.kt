@@ -30,7 +30,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -54,7 +53,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -65,7 +63,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -80,7 +77,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -96,6 +92,8 @@ import com.ahxin.nuntia.core.database.PopupDismissMode
 import com.ahxin.nuntia.core.database.TodoSubtask
 import com.ahxin.nuntia.core.database.VibrationPattern
 import com.ahxin.nuntia.feature.cron.editor.ReminderStylePreset
+import com.ahxin.nuntia.ui.components.NuntiaBottomSheet
+import com.ahxin.nuntia.ui.components.NuntiaSingleLineTextField
 import com.ahxin.nuntia.ui.components.NuntiaSubTopBar
 import com.ahxin.nuntia.ui.components.SettingsGroupCard
 import com.ahxin.nuntia.ui.components.SettingsRowItem
@@ -239,25 +237,15 @@ fun TodoEditorScreen(
             // 1. 标题与子任务核对项卡片
             SettingsGroupCard {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    BasicTextField(
+                    NuntiaSingleLineTextField(
                         value = state.title,
                         onValueChange = viewModel::updateTitle,
-                        singleLine = true,
+                        placeholder = "待办标题（如：下午期末考试 / 出门办证）",
+                        fixedHeight = 28.dp,
                         textStyle = MaterialTheme.typography.titleMedium.copy(
                             color = MaterialTheme.colorScheme.onSurface
                         ),
-                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                        modifier = Modifier.fillMaxWidth(),
-                        decorationBox = { inner ->
-                            if (state.title.isEmpty()) {
-                                Text(
-                                    text = "待办标题（如：下午期末考试 / 出门办证）",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                                )
-                            }
-                            inner()
-                        }
+                        placeholderStyle = MaterialTheme.typography.titleMedium
                     )
 
                     HorizontalDivider(
@@ -679,9 +667,8 @@ fun TodoEditorScreen(
     }
 
     activeSheet?.let { sheet ->
-        ModalBottomSheet(
-            onDismissRequest = { activeSheet = null },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        NuntiaBottomSheet(
+            onDismissRequest = { activeSheet = null }
         ) {
             Column(
                 modifier = Modifier
@@ -880,10 +867,11 @@ private fun EditorSubtaskRow(
 
         Spacer(modifier = Modifier.width(8.dp))
 
-        BasicTextField(
+        NuntiaSingleLineTextField(
             value = subtask.title,
             onValueChange = onTitleChange,
-            singleLine = true,
+            placeholder = "输入子任务核对内容…",
+            fixedHeight = 24.dp,
             textStyle = MaterialTheme.typography.bodyMedium.copy(
                 color = if (subtask.isCompleted) {
                     MaterialTheme.colorScheme.onSurfaceVariant
@@ -892,22 +880,13 @@ private fun EditorSubtaskRow(
                 },
                 textDecoration = if (subtask.isCompleted) TextDecoration.LineThrough else TextDecoration.None
             ),
-            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+            placeholderStyle = MaterialTheme.typography.bodyMedium,
+            placeholderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
             keyboardActions = KeyboardActions(onNext = { onNextAction() }),
             modifier = Modifier
                 .weight(1f)
-                .focusRequester(focusRequester),
-            decorationBox = { inner ->
-                if (subtask.title.isEmpty()) {
-                    Text(
-                        text = "输入子任务核对内容…",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
-                    )
-                }
-                inner()
-            }
+                .focusRequester(focusRequester)
         )
 
         IconButton(

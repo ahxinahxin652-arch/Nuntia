@@ -36,7 +36,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Checklist
@@ -45,13 +44,10 @@ import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -59,7 +55,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -80,6 +75,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ahxin.nuntia.core.database.ReminderUiMode
 import com.ahxin.nuntia.core.database.TodoSubtask
+import com.ahxin.nuntia.ui.components.LocalNuntiaSnackbarHostState
+import com.ahxin.nuntia.ui.components.NuntiaBottomSheet
 import com.ahxin.nuntia.ui.components.NuntiaTabTopBar
 import com.ahxin.nuntia.ui.theme.AnimationLevel
 import com.ahxin.nuntia.ui.theme.LocalNuntiaMotion
@@ -96,7 +93,6 @@ import org.koin.androidx.compose.koinViewModel
  * @author Ahxin
  * @date 2026-12-22
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TodoScreen(
     onCreateTodo: () -> Unit,
@@ -104,7 +100,9 @@ fun TodoScreen(
     viewModel: TodoViewModel = koinViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val snackbarHostState = remember { SnackbarHostState() }
+    val sharedSnackbarHostState = LocalNuntiaSnackbarHostState.current
+    val localSnackbarHostState = remember { SnackbarHostState() }
+    val snackbarHostState = sharedSnackbarHostState ?: localSnackbarHostState
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     val motion = LocalNuntiaMotion.current
@@ -136,23 +134,17 @@ fun TodoScreen(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0.dp),
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = {
+            if (sharedSnackbarHostState == null) {
+                SnackbarHost(localSnackbarHostState)
+            }
+        },
         topBar = {
             NuntiaTabTopBar(
                 title = "待办",
                 subtitle = topBarSubtitle,
                 isScrolled = listState.canScrollBackward
             )
-        },
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = onCreateTodo,
-                shape = CircleShape,
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
-            ) {
-                Icon(Icons.Rounded.Add, contentDescription = "新建待办")
-            }
         }
     ) { innerPadding ->
         Column(
@@ -350,9 +342,8 @@ fun TodoScreen(
     }
 
     actionItem?.let { selected ->
-        ModalBottomSheet(
-            onDismissRequest = { actionItem = null },
-            sheetState = rememberModalBottomSheetState()
+        NuntiaBottomSheet(
+            onDismissRequest = { actionItem = null }
         ) {
             Column(
                 modifier = Modifier
