@@ -18,6 +18,7 @@ import com.ahxin.nuntia.core.database.TodoSubtask
 import com.ahxin.nuntia.core.database.VibrationPattern
 import com.ahxin.nuntia.core.scheduler.AlarmRescheduler
 import com.ahxin.nuntia.feature.cron.editor.ReminderStylePreset
+import com.ahxin.nuntia.ui.components.reorderList
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -47,6 +48,7 @@ data class TodoEditorUiState(
     val reminderAtMillis: Long = 0L,
     val isCompleted: Boolean = false,
     val completedAt: Long? = null,
+    val isPinned: Boolean = false,
     // 默认采用强闹钟提醒配置（针对重要单次事件场景）
     val repeatMode: RepeatMode = RepeatMode.INFINITE,
     val repeatCount: Int = 2,
@@ -134,6 +136,7 @@ class TodoEditorViewModel(
                     reminderAtMillis = todo.reminderAt ?: computeDefaultNextHourMillis(),
                     isCompleted = todo.isCompleted,
                     completedAt = todo.completedAt,
+                    isPinned = todo.isPinned,
                     repeatMode = todo.repeatMode,
                     repeatCount = todo.repeatCount,
                     repeatIntervalMs = todo.repeatIntervalMs,
@@ -208,6 +211,16 @@ class TodoEditorViewModel(
                 subtasks = current.subtasks.filterNot { it.id == subtaskId }
             )
         }
+    }
+
+    fun reorderSubtasks(fromIndex: Int, toIndex: Int) {
+        _uiState.update { current ->
+            current.copy(subtasks = reorderList(current.subtasks, fromIndex, toIndex))
+        }
+    }
+
+    fun togglePinned() {
+        _uiState.update { it.copy(isPinned = !it.isPinned) }
     }
 
     fun setHasReminder(enabled: Boolean) {
@@ -437,7 +450,8 @@ class TodoEditorViewModel(
             popupDurationMs = s.popupDurationMs,
             autoStopTimeoutMs = s.autoStopTimeoutMs,
             isCompleted = if (reopenedByNewSubtasks) false else s.isCompleted,
-            completedAt = if (reopenedByNewSubtasks) null else s.completedAt
+            completedAt = if (reopenedByNewSubtasks) null else s.completedAt,
+            isPinned = s.isPinned
         )
     }
 

@@ -58,7 +58,11 @@ val dataModule = module {
             NuntiaDatabase::class.java,
             NuntiaDatabase.DATABASE_NAME
         )
-            .addMigrations(NuntiaDatabase.MIGRATION_1_2, NuntiaDatabase.MIGRATION_2_3)
+            .addMigrations(
+                NuntiaDatabase.MIGRATION_1_2,
+                NuntiaDatabase.MIGRATION_2_3,
+                NuntiaDatabase.MIGRATION_3_4
+            )
             .build()
     }
     single { get<NuntiaDatabase>().cronTaskDao() }

@@ -623,7 +623,7 @@ fun TaskEditorScreen(
 
 /**
  * 定时规则卡片底部极简摘要区（对齐全站极简灰白靛蓝风格）：
- * 完整展示多行自然语言频率（绝不截断），底部一行展示「下次触发」与右侧「预览 5 次 ›」抽屉入口。
+ * 完整展示多行自然语言频率（绝不截断），整块区域（频率 + 下次触发 + 预览 5 次 ›）均为大热区可点击，轻触任意位置即可拉起未来 5 次时刻表抽屉。
  */
 @Composable
 private fun ScheduleSummaryFooter(
@@ -632,43 +632,49 @@ private fun ScheduleSummaryFooter(
     previewCount: Int,
     onOpenPreview: () -> Unit
 ) {
+    val canPreview = previewCount > 0 && firstPreview != null
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         HorizontalDivider(
             thickness = 0.5.dp,
             color = MaterialTheme.colorScheme.outlineVariant
         )
-        Text(
-            text = description,
-            style = MaterialTheme.typography.bodySmall,
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        if (firstPreview != null) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = "下次：$firstPreview",
-                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f)
-                )
-                if (previewCount > 0) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .clickable(enabled = canPreview, onClick = onOpenPreview)
+                .padding(horizontal = 4.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            if (firstPreview != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
                     Text(
-                        text = "预览 $previewCount 次 ›",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable(onClick = onOpenPreview)
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                        text = "下次：$firstPreview",
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f)
                     )
+                    if (previewCount > 0) {
+                        Text(
+                            text = "预览 $previewCount 次 ›",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
             }
         }

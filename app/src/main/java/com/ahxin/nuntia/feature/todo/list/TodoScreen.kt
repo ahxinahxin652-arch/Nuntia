@@ -30,7 +30,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -43,6 +43,7 @@ import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
+import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -77,6 +78,7 @@ import com.ahxin.nuntia.core.database.TodoItemEntity
 import com.ahxin.nuntia.core.database.TodoSubtask
 import com.ahxin.nuntia.ui.components.LocalNuntiaSnackbarHostState
 import com.ahxin.nuntia.ui.components.NuntiaBottomSheet
+import com.ahxin.nuntia.ui.components.NuntiaReorderableSubtaskList
 import com.ahxin.nuntia.ui.components.NuntiaTabTopBar
 import com.ahxin.nuntia.ui.theme.AnimationLevel
 import com.ahxin.nuntia.ui.theme.LocalNuntiaMotion
@@ -172,133 +174,211 @@ fun TodoScreen(
                     onCreateTodo = onCreateTodo
                 )
             } else {
-                // 使用稳定唯一 key + 底部充裕留白缓冲（116dp），不在带内部手风琴的卡片上混用 animateItem()，杜绝展开高度变化时滚屏抽搐
+                // 精确控制「组内紧（标题与首卡 4dp、卡间 8dp）、组间松（14dp）」视觉接近性，避免全局 spacedBy 造成标签与卡片疏离
+                val hasPinned = uiState.pinnedItems.isNotEmpty()
+                val hasOverdue = uiState.overdueItems.isNotEmpty()
+                val hasToday = uiState.todayItems.isNotEmpty()
+                val hasUpcoming = uiState.upcomingItems.isNotEmpty()
+                val hasChecklist = uiState.checklistItems.isNotEmpty()
+                val hasAnyUncompleted = hasPinned || hasOverdue || hasToday || hasUpcoming || hasChecklist
+
                 LazyColumn(
                     state = listState,
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
                     contentPadding = PaddingValues(bottom = 116.dp)
                 ) {
-                    if (uiState.overdueItems.isNotEmpty()) {
+                    if (hasPinned) {
+                        item(key = "section_pinned") {
+                            TodoSectionHeader(
+                                title = "已置顶",
+                                count = uiState.pinnedItems.size,
+                                accentColor = MaterialTheme.colorScheme.tertiary,
+                                isFirstSection = true,
+                                leadingIcon = Icons.Rounded.PushPin
+                            )
+                        }
+                        itemsIndexed(
+                            items = uiState.pinnedItems,
+                            key = { _, it -> "todo_${it.entity.id}" }
+                        ) { idx, item ->
+                            Box(
+                                modifier = Modifier.padding(
+                                    bottom = if (idx < uiState.pinnedItems.lastIndex) 8.dp else 0.dp
+                                )
+                            ) {
+                                TodoAccordionCard(
+                                    item = item,
+                                    isExpanded = item.entity.id in uiState.expandedTodoIds,
+                                    onCardClick = {
+                                        if (item.subtasks.isNotEmpty()) {
+                                            viewModel.toggleExpanded(item.entity.id)
+                                        } else {
+                                            onEditTodo(item.entity.id)
+                                        }
+                                    },
+                                    onToggleExpand = { viewModel.toggleExpanded(item.entity.id) },
+                                    onToggleParent = { viewModel.toggleTodoCompleted(item.entity) },
+                                    onToggleSubtask = { subId -> viewModel.toggleSubtask(item.entity.id, subId) },
+                                    onReorderSubtasks = { from, to -> viewModel.reorderSubtasks(item.entity.id, from, to) },
+                                    onEditClick = { onEditTodo(item.entity.id) },
+                                    onMoreClick = { actionItem = item }
+                                )
+                            }
+                        }
+                    }
+
+                    if (hasOverdue) {
                         item(key = "section_overdue") {
                             TodoSectionHeader(
                                 title = "已逾期",
                                 count = uiState.overdueItems.size,
-                                accentColor = StatusError
+                                accentColor = StatusError,
+                                isFirstSection = !hasPinned
                             )
                         }
-                        items(
+                        itemsIndexed(
                             items = uiState.overdueItems,
-                            key = { "todo_${it.entity.id}" }
-                        ) { item ->
-                            TodoAccordionCard(
-                                item = item,
-                                isExpanded = item.entity.id in uiState.expandedTodoIds,
-                                onCardClick = {
-                                    if (item.subtasks.isNotEmpty()) {
-                                        viewModel.toggleExpanded(item.entity.id)
-                                    } else {
-                                        onEditTodo(item.entity.id)
-                                    }
-                                },
-                                onToggleExpand = { viewModel.toggleExpanded(item.entity.id) },
-                                onToggleParent = { viewModel.toggleTodoCompleted(item.entity) },
-                                onToggleSubtask = { subId -> viewModel.toggleSubtask(item.entity.id, subId) },
-                                onEditClick = { onEditTodo(item.entity.id) },
-                                onMoreClick = { actionItem = item }
-                            )
+                            key = { _, it -> "todo_${it.entity.id}" }
+                        ) { idx, item ->
+                            Box(
+                                modifier = Modifier.padding(
+                                    bottom = if (idx < uiState.overdueItems.lastIndex) 8.dp else 0.dp
+                                )
+                            ) {
+                                TodoAccordionCard(
+                                    item = item,
+                                    isExpanded = item.entity.id in uiState.expandedTodoIds,
+                                    onCardClick = {
+                                        if (item.subtasks.isNotEmpty()) {
+                                            viewModel.toggleExpanded(item.entity.id)
+                                        } else {
+                                            onEditTodo(item.entity.id)
+                                        }
+                                    },
+                                    onToggleExpand = { viewModel.toggleExpanded(item.entity.id) },
+                                    onToggleParent = { viewModel.toggleTodoCompleted(item.entity) },
+                                    onToggleSubtask = { subId -> viewModel.toggleSubtask(item.entity.id, subId) },
+                                    onReorderSubtasks = { from, to -> viewModel.reorderSubtasks(item.entity.id, from, to) },
+                                    onEditClick = { onEditTodo(item.entity.id) },
+                                    onMoreClick = { actionItem = item }
+                                )
+                            }
                         }
                     }
 
-                    if (uiState.todayItems.isNotEmpty()) {
+                    if (hasToday) {
                         item(key = "section_today") {
                             TodoSectionHeader(
                                 title = "今天",
                                 count = uiState.todayItems.size,
-                                accentColor = MaterialTheme.colorScheme.primary
+                                accentColor = MaterialTheme.colorScheme.primary,
+                                isFirstSection = !hasPinned && !hasOverdue
                             )
                         }
-                        items(
+                        itemsIndexed(
                             items = uiState.todayItems,
-                            key = { "todo_${it.entity.id}" }
-                        ) { item ->
-                            TodoAccordionCard(
-                                item = item,
-                                isExpanded = item.entity.id in uiState.expandedTodoIds,
-                                onCardClick = {
-                                    if (item.subtasks.isNotEmpty()) {
-                                        viewModel.toggleExpanded(item.entity.id)
-                                    } else {
-                                        onEditTodo(item.entity.id)
-                                    }
-                                },
-                                onToggleExpand = { viewModel.toggleExpanded(item.entity.id) },
-                                onToggleParent = { viewModel.toggleTodoCompleted(item.entity) },
-                                onToggleSubtask = { subId -> viewModel.toggleSubtask(item.entity.id, subId) },
-                                onEditClick = { onEditTodo(item.entity.id) },
-                                onMoreClick = { actionItem = item }
-                            )
+                            key = { _, it -> "todo_${it.entity.id}" }
+                        ) { idx, item ->
+                            Box(
+                                modifier = Modifier.padding(
+                                    bottom = if (idx < uiState.todayItems.lastIndex) 8.dp else 0.dp
+                                )
+                            ) {
+                                TodoAccordionCard(
+                                    item = item,
+                                    isExpanded = item.entity.id in uiState.expandedTodoIds,
+                                    onCardClick = {
+                                        if (item.subtasks.isNotEmpty()) {
+                                            viewModel.toggleExpanded(item.entity.id)
+                                        } else {
+                                            onEditTodo(item.entity.id)
+                                        }
+                                    },
+                                    onToggleExpand = { viewModel.toggleExpanded(item.entity.id) },
+                                    onToggleParent = { viewModel.toggleTodoCompleted(item.entity) },
+                                    onToggleSubtask = { subId -> viewModel.toggleSubtask(item.entity.id, subId) },
+                                    onReorderSubtasks = { from, to -> viewModel.reorderSubtasks(item.entity.id, from, to) },
+                                    onEditClick = { onEditTodo(item.entity.id) },
+                                    onMoreClick = { actionItem = item }
+                                )
+                            }
                         }
                     }
 
-                    if (uiState.upcomingItems.isNotEmpty()) {
+                    if (hasUpcoming) {
                         item(key = "section_upcoming") {
                             TodoSectionHeader(
                                 title = "即将到来",
                                 count = uiState.upcomingItems.size,
-                                accentColor = StatusWarning
+                                accentColor = StatusWarning,
+                                isFirstSection = !hasPinned && !hasOverdue && !hasToday
                             )
                         }
-                        items(
+                        itemsIndexed(
                             items = uiState.upcomingItems,
-                            key = { "todo_${it.entity.id}" }
-                        ) { item ->
-                            TodoAccordionCard(
-                                item = item,
-                                isExpanded = item.entity.id in uiState.expandedTodoIds,
-                                onCardClick = {
-                                    if (item.subtasks.isNotEmpty()) {
-                                        viewModel.toggleExpanded(item.entity.id)
-                                    } else {
-                                        onEditTodo(item.entity.id)
-                                    }
-                                },
-                                onToggleExpand = { viewModel.toggleExpanded(item.entity.id) },
-                                onToggleParent = { viewModel.toggleTodoCompleted(item.entity) },
-                                onToggleSubtask = { subId -> viewModel.toggleSubtask(item.entity.id, subId) },
-                                onEditClick = { onEditTodo(item.entity.id) },
-                                onMoreClick = { actionItem = item }
-                            )
+                            key = { _, it -> "todo_${it.entity.id}" }
+                        ) { idx, item ->
+                            Box(
+                                modifier = Modifier.padding(
+                                    bottom = if (idx < uiState.upcomingItems.lastIndex) 8.dp else 0.dp
+                                )
+                            ) {
+                                TodoAccordionCard(
+                                    item = item,
+                                    isExpanded = item.entity.id in uiState.expandedTodoIds,
+                                    onCardClick = {
+                                        if (item.subtasks.isNotEmpty()) {
+                                            viewModel.toggleExpanded(item.entity.id)
+                                        } else {
+                                            onEditTodo(item.entity.id)
+                                        }
+                                    },
+                                    onToggleExpand = { viewModel.toggleExpanded(item.entity.id) },
+                                    onToggleParent = { viewModel.toggleTodoCompleted(item.entity) },
+                                    onToggleSubtask = { subId -> viewModel.toggleSubtask(item.entity.id, subId) },
+                                    onReorderSubtasks = { from, to -> viewModel.reorderSubtasks(item.entity.id, from, to) },
+                                    onEditClick = { onEditTodo(item.entity.id) },
+                                    onMoreClick = { actionItem = item }
+                                )
+                            }
                         }
                     }
 
-                    if (uiState.checklistItems.isNotEmpty()) {
+                    if (hasChecklist) {
                         item(key = "section_checklist") {
                             TodoSectionHeader(
                                 title = "随时清单",
                                 count = uiState.checklistItems.size,
-                                accentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                accentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                isFirstSection = !hasPinned && !hasOverdue && !hasToday && !hasUpcoming
                             )
                         }
-                        items(
+                        itemsIndexed(
                             items = uiState.checklistItems,
-                            key = { "todo_${it.entity.id}" }
-                        ) { item ->
-                            TodoAccordionCard(
-                                item = item,
-                                isExpanded = item.entity.id in uiState.expandedTodoIds,
-                                onCardClick = {
-                                    if (item.subtasks.isNotEmpty()) {
-                                        viewModel.toggleExpanded(item.entity.id)
-                                    } else {
-                                        onEditTodo(item.entity.id)
-                                    }
-                                },
-                                onToggleExpand = { viewModel.toggleExpanded(item.entity.id) },
-                                onToggleParent = { viewModel.toggleTodoCompleted(item.entity) },
-                                onToggleSubtask = { subId -> viewModel.toggleSubtask(item.entity.id, subId) },
-                                onEditClick = { onEditTodo(item.entity.id) },
-                                onMoreClick = { actionItem = item }
-                            )
+                            key = { _, it -> "todo_${it.entity.id}" }
+                        ) { idx, item ->
+                            Box(
+                                modifier = Modifier.padding(
+                                    bottom = if (idx < uiState.checklistItems.lastIndex) 8.dp else 0.dp
+                                )
+                            ) {
+                                TodoAccordionCard(
+                                    item = item,
+                                    isExpanded = item.entity.id in uiState.expandedTodoIds,
+                                    onCardClick = {
+                                        if (item.subtasks.isNotEmpty()) {
+                                            viewModel.toggleExpanded(item.entity.id)
+                                        } else {
+                                            onEditTodo(item.entity.id)
+                                        }
+                                    },
+                                    onToggleExpand = { viewModel.toggleExpanded(item.entity.id) },
+                                    onToggleParent = { viewModel.toggleTodoCompleted(item.entity) },
+                                    onToggleSubtask = { subId -> viewModel.toggleSubtask(item.entity.id, subId) },
+                                    onReorderSubtasks = { from, to -> viewModel.reorderSubtasks(item.entity.id, from, to) },
+                                    onEditClick = { onEditTodo(item.entity.id) },
+                                    onMoreClick = { actionItem = item }
+                                )
+                            }
                         }
                     }
 
@@ -308,6 +388,7 @@ fun TodoScreen(
                                 items = uiState.completedItems,
                                 expanded = uiState.isCompletedSectionExpanded,
                                 expandedTodoIds = uiState.expandedTodoIds,
+                                topSpacing = if (hasAnyUncompleted) 14.dp else 4.dp,
                                 onToggleSection = viewModel::toggleCompletedSection,
                                 onCardClick = { item ->
                                     if (item.subtasks.isNotEmpty()) {
@@ -319,6 +400,7 @@ fun TodoScreen(
                                 onToggleExpand = viewModel::toggleExpanded,
                                 onToggleParent = viewModel::toggleTodoCompleted,
                                 onToggleSubtask = viewModel::toggleSubtask,
+                                onReorderSubtasks = viewModel::reorderSubtasks,
                                 onEditClick = onEditTodo,
                                 onMoreClick = { actionItem = it }
                             )
@@ -353,6 +435,15 @@ fun TodoScreen(
                     val target = selected.entity
                     actionItem = null
                     viewModel.toggleTodoCompleted(target)
+                }
+                if (!selected.entity.isCompleted || selected.entity.isPinned) {
+                    TodoSheetActionRow(
+                        label = if (selected.entity.isPinned) "取消置顶" else "固定置顶"
+                    ) {
+                        val target = selected.entity
+                        actionItem = null
+                        viewModel.togglePinned(target)
+                    }
                 }
                 TodoSheetActionRow(label = "5 秒后测试提醒") {
                     val ok = viewModel.triggerFiveSecondTest(selected.entity.id)
@@ -447,21 +538,36 @@ private fun TodoFilterBar(
 private fun TodoSectionHeader(
     title: String,
     count: Int,
-    accentColor: Color
+    accentColor: Color,
+    isFirstSection: Boolean = false,
+    leadingIcon: androidx.compose.ui.graphics.vector.ImageVector? = null
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 6.dp, top = 4.dp, bottom = 2.dp),
+            .padding(
+                start = 6.dp,
+                top = if (isFirstSection) 4.dp else 14.dp,
+                bottom = 4.dp
+            ),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .size(6.dp)
-                .clip(CircleShape)
-                .background(accentColor)
-        )
+        if (leadingIcon != null) {
+            Icon(
+                imageVector = leadingIcon,
+                contentDescription = null,
+                tint = accentColor,
+                modifier = Modifier.size(13.dp)
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(accentColor)
+            )
+        }
         Text(
             text = "$title · $count",
             style = MaterialTheme.typography.labelMedium,
@@ -480,11 +586,13 @@ private fun CompletedTodoArchiveCard(
     items: List<TodoCardUiModel>,
     expanded: Boolean,
     expandedTodoIds: Set<Long>,
+    topSpacing: androidx.compose.ui.unit.Dp,
     onToggleSection: () -> Unit,
     onCardClick: (TodoCardUiModel) -> Unit,
     onToggleExpand: (Long) -> Unit,
     onToggleParent: (TodoItemEntity) -> Unit,
     onToggleSubtask: (Long, String) -> Unit,
+    onReorderSubtasks: (Long, Int, Int) -> Unit,
     onEditClick: (Long) -> Unit,
     onMoreClick: (TodoCardUiModel) -> Unit
 ) {
@@ -536,7 +644,7 @@ private fun CompletedTodoArchiveCard(
         border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 6.dp)
+            .padding(top = topSpacing)
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
@@ -626,6 +734,7 @@ private fun CompletedTodoArchiveCard(
                             onToggleExpand = { onToggleExpand(item.entity.id) },
                             onToggleParent = { onToggleParent(item.entity) },
                             onToggleSubtask = { subId -> onToggleSubtask(item.entity.id, subId) },
+                            onReorderSubtasks = { from, to -> onReorderSubtasks(item.entity.id, from, to) },
                             onEditClick = { onEditClick(item.entity.id) },
                             onMoreClick = { onMoreClick(item) }
                         )
@@ -647,6 +756,7 @@ private fun TodoAccordionCard(
     onToggleExpand: () -> Unit,
     onToggleParent: () -> Unit,
     onToggleSubtask: (String) -> Unit,
+    onReorderSubtasks: (Int, Int) -> Unit,
     onEditClick: () -> Unit,
     onMoreClick: () -> Unit
 ) {
@@ -670,6 +780,7 @@ private fun TodoAccordionCard(
             onToggleExpand = onToggleExpand,
             onToggleParent = onToggleParent,
             onToggleSubtask = onToggleSubtask,
+            onReorderSubtasks = onReorderSubtasks,
             onEditClick = onEditClick,
             onMoreClick = onMoreClick
         )
@@ -685,6 +796,7 @@ private fun TodoCardBodyContent(
     onToggleExpand: () -> Unit,
     onToggleParent: () -> Unit,
     onToggleSubtask: (String) -> Unit,
+    onReorderSubtasks: (Int, Int) -> Unit,
     onEditClick: () -> Unit,
     onMoreClick: () -> Unit
 ) {
@@ -896,16 +1008,18 @@ private fun TodoCardBodyContent(
                     color = MaterialTheme.colorScheme.outlineVariant,
                     modifier = Modifier.padding(bottom = 10.dp)
                 )
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    item.subtasks.forEach { subtask ->
-                        SpacedSubtaskItemRow(
-                            subtask = subtask,
-                            onClick = { onToggleSubtask(subtask.id) }
-                        )
-                    }
+                NuntiaReorderableSubtaskList(
+                    items = item.subtasks,
+                    itemKey = { it.id },
+                    onReorder = onReorderSubtasks,
+                    spacing = 8.dp,
+                    enabled = item.subtasks.size > 1
+                ) { subtask, isDragging ->
+                    SpacedSubtaskItemRow(
+                        subtask = subtask,
+                        isDragging = isDragging,
+                        onClick = { onToggleSubtask(subtask.id) }
+                    )
                 }
                 Row(
                     modifier = Modifier
@@ -935,12 +1049,13 @@ private fun TodoCardBodyContent(
 @Composable
 private fun SpacedSubtaskItemRow(
     subtask: TodoSubtask,
+    isDragging: Boolean = false,
     onClick: () -> Unit
 ) {
-    val bgColor = if (subtask.isCompleted) {
-        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
-    } else {
-        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+    val bgColor = when {
+        isDragging -> MaterialTheme.colorScheme.surface
+        subtask.isCompleted -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+        else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
     }
 
     Row(

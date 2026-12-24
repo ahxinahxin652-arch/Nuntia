@@ -19,7 +19,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ReminderLogEntity::class,
         TodoItemEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 @TypeConverters(NuntiaConverters::class)
@@ -83,6 +83,15 @@ abstract class NuntiaDatabase : RoomDatabase() {
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_todo_items_is_completed_is_deleted` ON `todo_items` (`is_completed`, `is_deleted`)")
                 db.execSQL("ALTER TABLE `reminder_logs` ADD COLUMN `todo_id` INTEGER")
                 db.execSQL("ALTER TABLE `reminder_logs` ADD COLUMN `source_type` TEXT NOT NULL DEFAULT 'CRON_TASK'")
+            }
+        }
+
+        /**
+         * v3 -> v4：为 todo_items 新增 is_pinned 置顶固定标记列（默认 0，无损升级）。
+         */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `todo_items` ADD COLUMN `is_pinned` INTEGER NOT NULL DEFAULT 0")
             }
         }
     }

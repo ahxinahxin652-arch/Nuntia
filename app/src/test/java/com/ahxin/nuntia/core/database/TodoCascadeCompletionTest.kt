@@ -116,6 +116,18 @@ class TodoCascadeCompletionTest {
             syncFlow()
         }
 
+        override suspend fun updatePinned(id: Long, isPinned: Boolean, updatedAt: Long) {
+            val cur = map[id] ?: return
+            map[id] = cur.copy(isPinned = isPinned, updatedAt = updatedAt)
+            syncFlow()
+        }
+
+        override suspend fun updateSubtasksJson(id: Long, subtasksJson: String, updatedAt: Long) {
+            val cur = map[id] ?: return
+            map[id] = cur.copy(subtasksJson = subtasksJson, updatedAt = updatedAt)
+            syncFlow()
+        }
+
         override suspend fun softDelete(id: Long, updatedAt: Long) {
             val cur = map[id] ?: return
             map[id] = cur.copy(isDeleted = true, updatedAt = updatedAt)
@@ -251,5 +263,39 @@ class TodoCascadeCompletionTest {
         assertFalse(reopened.reminderFired)
         assertEquals(futureRemindAt, reopened.effectivePendingTriggerAt())
         assertEquals(listOf(true, false), reopened.parseSubtasks().map { it.isCompleted })
+    }
+
+    @Test
+    fun `setPinned and reorderSubtasks persist order and pin flag accurately`() = runTest {
+        val clock = MutableFakeClock(1_766_400_000_000L)
+        val todoDao = InMemoryTodoDao()
+        val rescheduler = FakeAlarmRescheduler()
+        val repo = TodoRepository(
+            todoDao = todoDao,
+            taskDao = EmptyFakeCronTaskDao(),
+            clock = clock,
+            alarmRescheduler = rescheduler
+        )
+        val subs = listOf(
+            TodoSubtask(id = "a", title = "第一项", isCompleted = false),
+            TodoSubtask(id = "b", title = "第二项", isCompleted = true),
+            TodoSubtask(id = "c", title = "第三项", isCompleted = false)
+        )
+        val id = repo.saveTodo(
+            TodoItemEntity(
+                title = "出门清单",
+                subtasksJson = TodoItemEntity.encodeSubtasks(subs),
+                reminderAt = null
+            )
+        ).getOrThrow()
+
+        repo.setPinned(id, true)
+        assertTrue(todoDao.getById(id)!!.isPinned)
+
+        repo.reorderSubtasks(id, fromIndex = 0, toIndex = 2)
+        assertEquals(listOf("b", "c", "a"), todoDao.getById(id)!!.parseSubtasks().map { it.id })
+
+        repo.setPinned(id, false)
+        assertFalse(todoDao.getById(id)!!.isPinned)
     }
 }

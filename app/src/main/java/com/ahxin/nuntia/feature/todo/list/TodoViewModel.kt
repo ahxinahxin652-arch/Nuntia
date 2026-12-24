@@ -40,6 +40,7 @@ enum class TodoFilter(val label: String) {
  * 待办列表时间紧迫度分组枚举。
  */
 enum class TodoSectionBucket(val title: String) {
+    PINNED("已置顶"),
     OVERDUE("已逾期"),
     TODAY("今天"),
     UPCOMING("即将到来"),
@@ -74,6 +75,7 @@ data class TodoSnackbarEvent(
 data class TodoListUiState(
     val isLoading: Boolean = true,
     val filter: TodoFilter = TodoFilter.ALL,
+    val pinnedItems: List<TodoCardUiModel> = emptyList(),
     val overdueItems: List<TodoCardUiModel> = emptyList(),
     val todayItems: List<TodoCardUiModel> = emptyList(),
     val upcomingItems: List<TodoCardUiModel> = emptyList(),
@@ -88,7 +90,8 @@ data class TodoListUiState(
     val earliestCountdown: String? = null
 ) {
     val hasAnyActiveOrCompletedInFilter: Boolean
-        get() = overdueItems.isNotEmpty() ||
+        get() = pinnedItems.isNotEmpty() ||
+            overdueItems.isNotEmpty() ||
             todayItems.isNotEmpty() ||
             upcomingItems.isNotEmpty() ||
             checklistItems.isNotEmpty() ||
@@ -152,6 +155,13 @@ class TodoViewModel(
 
         val mapped = todos.map { entity -> mapToCardUiModel(entity, now, zone, today) }
 
+        val allPinned = mapped
+            .filter { it.bucket == TodoSectionBucket.PINNED }
+            .sortedWith(
+                compareBy<TodoCardUiModel> { !it.isOverdue }
+                    .thenBy { it.entity.reminderAt ?: Long.MAX_VALUE }
+                    .thenByDescending { it.entity.updatedAt }
+            )
         val allOverdue = mapped
             .filter { it.bucket == TodoSectionBucket.OVERDUE }
             .sortedBy { it.entity.reminderAt ?: Long.MAX_VALUE }
@@ -173,6 +183,19 @@ class TodoViewModel(
             .minOfOrNull { it.reminderAt!! }
         val earliestCountdown = earliestFuture?.let { formatFutureCountdown(it - now) }
 
+        val pinnedOverdue = allPinned.filter { it.isOverdue }
+        val pinnedToday = allPinned.filter { item ->
+            val ts = item.entity.reminderAt
+            ts != null && !item.isOverdue && Instant.ofEpochMilli(ts).atZone(zone).toLocalDate() == today
+        }
+        val pinnedChecklist = allPinned.filter { it.entity.reminderAt == null }
+
+        val filteredPinned = when (sel.filter) {
+            TodoFilter.ALL -> allPinned
+            TodoFilter.OVERDUE -> pinnedOverdue
+            TodoFilter.TODAY -> pinnedToday
+            TodoFilter.CHECKLIST -> pinnedChecklist
+        }
         val filteredOverdue = when (sel.filter) {
             TodoFilter.ALL, TodoFilter.OVERDUE -> allOverdue
             else -> emptyList()
@@ -197,6 +220,7 @@ class TodoViewModel(
         TodoListUiState(
             isLoading = false,
             filter = sel.filter,
+            pinnedItems = filteredPinned,
             overdueItems = filteredOverdue,
             todayItems = filteredToday,
             upcomingItems = filteredUpcoming,
@@ -204,10 +228,10 @@ class TodoViewModel(
             completedItems = filteredCompleted,
             expandedTodoIds = sel.expandedTodoIds,
             isCompletedSectionExpanded = sel.completedExpanded,
-            totalUncompletedCount = allOverdue.size + allToday.size + allUpcoming.size + allChecklist.size,
-            overdueCount = allOverdue.size,
-            todayCount = allToday.size,
-            checklistCount = allChecklist.size,
+            totalUncompletedCount = allPinned.size + allOverdue.size + allToday.size + allUpcoming.size + allChecklist.size,
+            overdueCount = allOverdue.size + pinnedOverdue.size,
+            todayCount = allToday.size + pinnedToday.size,
+            checklistCount = allChecklist.size + pinnedChecklist.size,
             earliestCountdown = earliestCountdown
         )
     }.stateIn(
@@ -278,6 +302,24 @@ class TodoViewModel(
         }
     }
 
+    fun togglePinned(todo: TodoItemEntity) {
+        viewModelScope.launch {
+            val nextPinned = !todo.isPinned
+            todoRepository.setPinned(todo.id, nextPinned)
+            snackbarChannel.trySend(
+                TodoSnackbarEvent(
+                    message = if (nextPinned) "已置顶「${todo.title}」" else "已取消置顶「${todo.title}」"
+                )
+            )
+        }
+    }
+
+    fun reorderSubtasks(todoId: Long, fromIndex: Int, toIndex: Int) {
+        viewModelScope.launch {
+            todoRepository.reorderSubtasks(todoId, fromIndex, toIndex)
+        }
+    }
+
     fun deleteTodo(todo: TodoItemEntity) {
         viewModelScope.launch {
             todoRepository.deleteTodo(todo.id)
@@ -306,6 +348,12 @@ class TodoViewModel(
         if (entity.isCompleted) {
             bucket = TodoSectionBucket.COMPLETED
             isOverdue = false
+            scheduleText = reminderAt?.let { ts ->
+                formatAbsoluteSchedule(ts, zone, today)
+            }
+        } else if (entity.isPinned) {
+            bucket = TodoSectionBucket.PINNED
+            isOverdue = reminderAt != null && reminderAt < now
             scheduleText = reminderAt?.let { ts ->
                 formatAbsoluteSchedule(ts, zone, today)
             }

@@ -192,6 +192,31 @@ class TodoRepository(
         alarmRescheduler.rescheduleNext()
     }
 
+    suspend fun setPinned(todoId: Long, pinned: Boolean) {
+        todoDao.updatePinned(
+            id = todoId,
+            isPinned = pinned,
+            updatedAt = clock.nowMillis()
+        )
+    }
+
+    /**
+     * 持久化调整指定待办名下子任务顺序（供待办 Tab 原地拖拽排序调用）。
+     */
+    suspend fun reorderSubtasks(todoId: Long, fromIndex: Int, toIndex: Int) {
+        val current = todoDao.getById(todoId) ?: return
+        val subs = current.parseSubtasks()
+        if (fromIndex == toIndex || fromIndex !in subs.indices || toIndex !in subs.indices) return
+        val mutable = subs.toMutableList()
+        val moved = mutable.removeAt(fromIndex)
+        mutable.add(toIndex, moved)
+        todoDao.updateSubtasksJson(
+            id = todoId,
+            subtasksJson = TodoItemEntity.encodeSubtasks(mutable),
+            updatedAt = clock.nowMillis()
+        )
+    }
+
     suspend fun deleteTodo(todoId: Long) {
         todoDao.softDelete(todoId, clock.nowMillis())
         notificationHelper?.cancelTodoNotifications(todoId)

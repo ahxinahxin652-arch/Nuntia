@@ -58,6 +58,16 @@ interface TodoDao {
     )
 
     @Query(
+        "UPDATE todo_items SET is_pinned = :isPinned, updated_at = :updatedAt WHERE id = :id"
+    )
+    suspend fun updatePinned(id: Long, isPinned: Boolean, updatedAt: Long)
+
+    @Query(
+        "UPDATE todo_items SET subtasks_json = :subtasksJson, updated_at = :updatedAt WHERE id = :id"
+    )
+    suspend fun updateSubtasksJson(id: Long, subtasksJson: String, updatedAt: Long)
+
+    @Query(
         "UPDATE todo_items SET is_deleted = 1, updated_at = :updatedAt WHERE id = :id"
     )
     suspend fun softDelete(id: Long, updatedAt: Long)

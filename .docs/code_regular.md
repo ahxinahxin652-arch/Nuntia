@@ -52,6 +52,10 @@
 4. **覆盖安装与密钥安全**：
    - 覆盖安装须保证 `versionCode` 严格递增且签名一致（若从本地调试签名切换为正式上架签名，需先卸载旧版再安装）；
    - 严禁将 `keystore.properties`、`*.jks`、`*.keystore` 提交到 Git 仓库（已在 `.gitignore` 屏蔽）。
+5. **最终交付回复必附可点击 APK 路径链接**：
+   - 每次完成迭代打包并校验通过后，最终回复中**必须**直接给出本次产出的 Debug 与 Release APK 的可点击 `file:///` Markdown 跳转链接（点击即可在 Antigravity 右侧定位文件）：
+     - `app/build/outputs/apk/debug/app-debug.apk`
+     - `app/build/outputs/apk/release/app-release.apk`
 
 ---
 

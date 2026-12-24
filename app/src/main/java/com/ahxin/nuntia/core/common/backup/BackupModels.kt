@@ -59,6 +59,7 @@ data class TodoItemBackupDto(
     val autoStopTimeoutMs: Long = 300_000L,
     val isCompleted: Boolean = false,
     val completedAt: Long? = null,
+    val isPinned: Boolean = false,
     val sortOrder: Int = 0
 )
 
@@ -204,6 +205,7 @@ fun TodoItemEntity.toBackupDto(): TodoItemBackupDto = TodoItemBackupDto(
     autoStopTimeoutMs = autoStopTimeoutMs,
     isCompleted = isCompleted,
     completedAt = completedAt,
+    isPinned = isPinned,
     sortOrder = sortOrder
 )
 
@@ -234,6 +236,7 @@ fun TodoItemBackupDto.toEntity(existingId: Long = 0L, nowMillis: Long): TodoItem
     autoStopTimeoutMs = autoStopTimeoutMs,
     isCompleted = isCompleted,
     completedAt = completedAt,
+    isPinned = isPinned,
     sortOrder = sortOrder,
     createdAt = nowMillis,
     updatedAt = nowMillis,
