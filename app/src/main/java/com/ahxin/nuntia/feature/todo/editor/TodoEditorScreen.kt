@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -44,7 +45,6 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.Vibration
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -62,9 +62,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -97,10 +95,13 @@ import com.ahxin.nuntia.feature.cron.editor.ReminderStylePreset
 import com.ahxin.nuntia.ui.components.NuntiaBottomSheet
 import com.ahxin.nuntia.ui.components.NuntiaSingleLineTextField
 import com.ahxin.nuntia.ui.components.NuntiaSubTopBar
+import com.ahxin.nuntia.ui.components.NuntiaTimePickerDialog
 import com.ahxin.nuntia.ui.components.SettingsGroupCard
 import com.ahxin.nuntia.ui.components.SettingsRowItem
 import com.ahxin.nuntia.ui.components.SettingsSectionTitle
 import com.ahxin.nuntia.ui.components.SettingsSwitchItem
+import com.ahxin.nuntia.ui.components.formatTwelveHourTime
+import com.ahxin.nuntia.ui.components.nuntiaKeepKeyboardOnTap
 import com.ahxin.nuntia.ui.theme.AnimationLevel
 import com.ahxin.nuntia.ui.theme.LocalNuntiaMotion
 import com.ahxin.nuntia.ui.theme.StatusSuccess
@@ -117,7 +118,6 @@ private enum class TodoEditorSheet {
 }
 
 private val DATE_PICKER_DISPLAY_FMT = DateTimeFormatter.ofPattern("yyyy年MM月dd日")
-private val TIME_PICKER_DISPLAY_FMT = DateTimeFormatter.ofPattern("HH:mm")
 
 /**
  * 待办事项新建与编辑页面。
@@ -185,6 +185,7 @@ fun TodoEditorScreen(
     }
 
     Scaffold(
+        modifier = Modifier.imePadding(),
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0.dp),
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -313,6 +314,7 @@ fun TodoEditorScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .defaultMinSize(minHeight = 44.dp)
+                            .nuntiaKeepKeyboardOnTap()
                             .clip(RoundedCornerShape(13.dp))
                             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
                             .clickable(onClick = viewModel::addSubtask)
@@ -399,8 +401,12 @@ fun TodoEditorScreen(
                             }
                         }
 
+                        val twelveHour = remember(targetZdt) {
+                            formatTwelveHourTime(targetZdt.hour, targetZdt.minute)
+                        }
+
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            // 主视觉行：大号可点击时刻胶囊（轻底色 + 细边框 + 右箭头传达可点击） + 相对状态胶囊
+                            // 主视觉行：大号可点击时刻胶囊（上午/下午 + 12小时制大字号 + 右箭头） + 相对状态胶囊
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -416,14 +422,20 @@ fun TodoEditorScreen(
                                             shape = RoundedCornerShape(16.dp)
                                         )
                                         .clickable { showTimePicker = true }
-                                        .padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
+                                        .padding(start = 12.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     Text(
-                                        text = targetZdt.format(TIME_PICKER_DISPLAY_FMT),
-                                        fontSize = 36.sp,
-                                        lineHeight = 40.sp,
+                                        text = twelveHour.periodLabel,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    Text(
+                                        text = twelveHour.clockDigits,
+                                        fontSize = 34.sp,
+                                        lineHeight = 38.sp,
                                         letterSpacing = (-0.5).sp,
                                         fontFamily = FontFamily.Monospace,
                                         fontWeight = FontWeight.SemiBold,
@@ -682,36 +694,13 @@ fun TodoEditorScreen(
     }
 
     if (showTimePicker) {
-        val timePickerState = rememberTimePickerState(
+        NuntiaTimePickerDialog(
             initialHour = targetZdt.hour,
             initialMinute = targetZdt.minute,
-            is24Hour = true
-        )
-        AlertDialog(
             onDismissRequest = { showTimePicker = false },
-            title = { Text("选择提醒时刻", style = MaterialTheme.typography.titleMedium) },
-            text = {
-                Box(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    TimePicker(state = timePickerState)
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.updateTimeOfDay(timePickerState.hour, timePickerState.minute)
-                        showTimePicker = false
-                    }
-                ) {
-                    Text("确定")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showTimePicker = false }) {
-                    Text("取消")
-                }
+            onConfirm = { hour, minute ->
+                viewModel.updateTimeOfDay(hour, minute)
+                showTimePicker = false
             }
         )
     }

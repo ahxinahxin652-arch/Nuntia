@@ -7,6 +7,7 @@ import com.ahxin.nuntia.core.database.TodoItemEntity
 import com.ahxin.nuntia.core.database.TodoRepository
 import com.ahxin.nuntia.core.database.TodoSubtask
 import com.ahxin.nuntia.core.scheduler.AlarmRescheduler
+import com.ahxin.nuntia.ui.components.formatTwelveHourTime
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -114,8 +115,7 @@ class TodoViewModel(
 ) : ViewModel() {
 
     companion object {
-        private val TIME_FMT = DateTimeFormatter.ofPattern("HH:mm")
-        private val MONTH_DAY_TIME_FMT = DateTimeFormatter.ofPattern("MM月dd日 HH:mm")
+        private val MONTH_DAY_FMT = DateTimeFormatter.ofPattern("MM月dd日")
         private const val MINUTE_MS = 60_000L
         private const val BOUNDARY_PAD_MS = 150L
     }
@@ -363,12 +363,13 @@ class TodoViewModel(
 
     private fun formatAbsoluteSchedule(timestampMs: Long, zone: ZoneId, today: LocalDate): String {
         val zdt = Instant.ofEpochMilli(timestampMs).atZone(zone)
+        val timeLabel = formatTwelveHourTime(zdt.hour, zdt.minute).fullLabel
         return when (zdt.toLocalDate()) {
-            today -> "今天 ${zdt.format(TIME_FMT)}"
-            today.minusDays(1) -> "昨天 ${zdt.format(TIME_FMT)}"
-            today.plusDays(1) -> "明天 ${zdt.format(TIME_FMT)}"
-            today.plusDays(2) -> "后天 ${zdt.format(TIME_FMT)}"
-            else -> zdt.format(MONTH_DAY_TIME_FMT)
+            today -> "今天 $timeLabel"
+            today.minusDays(1) -> "昨天 $timeLabel"
+            today.plusDays(1) -> "明天 $timeLabel"
+            today.plusDays(2) -> "后天 $timeLabel"
+            else -> "${zdt.format(MONTH_DAY_FMT)} $timeLabel"
         }
     }
 

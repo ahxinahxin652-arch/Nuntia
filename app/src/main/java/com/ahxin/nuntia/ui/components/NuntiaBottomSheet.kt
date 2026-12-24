@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -224,75 +225,83 @@ fun NuntiaBottomSheet(
         }
         val scrimAlpha = (0.42f * revealProgress.value * (1f - dragFraction)).coerceIn(0f, 0.42f)
 
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = scrimAlpha))
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = { dismissSmoothly() }
-                ),
-            contentAlignment = Alignment.BottomCenter
-        ) {
-            val slideOutOffsetPx = if (sheetHeightPx > 0f) {
-                sheetHeightPx * (1f - revealProgress.value)
-            } else {
-                0f
-            }
-            val totalOffsetY = (slideOutOffsetPx + dragOffsetY.value).coerceAtLeast(0f)
+        val sheetInputController = rememberNuntiaInputController()
 
-            Surface(
-                modifier = modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(top = 40.dp)
-                    .imePadding()
-                    .onSizeChanged { size ->
-                        if (size.height > 0) {
-                            sheetHeightPx = size.height.toFloat()
-                        }
-                    }
-                    .offset { IntOffset(x = 0, y = totalOffsetY.roundToInt()) }
-                    .nestedScroll(nestedScrollConnection)
-                    .draggable(
-                        state = sheetDraggableState,
-                        orientation = Orientation.Vertical,
-                        onDragStopped = { velocity -> settleAfterDrag(velocity) }
-                    )
-                    // 拦截点击防止穿透到背景遮罩误关闭
+        CompositionLocalProvider(LocalNuntiaInputController provides sheetInputController) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = scrimAlpha))
+                    .nuntiaDismissKeyboardOnOutsideTap(sheetInputController)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
-                        onClick = {}
+                        onClick = {
+                            sheetInputController.dismissKeyboard()
+                            dismissSmoothly()
+                        }
                     ),
-                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 0.dp,
-                shadowElevation = 12.dp
+                contentAlignment = Alignment.BottomCenter
             ) {
-                Column(
-                    modifier = Modifier
+                val slideOutOffsetPx = if (sheetHeightPx > 0f) {
+                    sheetHeightPx * (1f - revealProgress.value)
+                } else {
+                    0f
+                }
+                val totalOffsetY = (slideOutOffsetPx + dragOffsetY.value).coerceAtLeast(0f)
+
+                Surface(
+                    modifier = modifier
                         .fillMaxWidth()
-                        .navigationBarsPadding()
+                        .statusBarsPadding()
+                        .padding(top = 40.dp)
+                        .imePadding()
+                        .onSizeChanged { size ->
+                            if (size.height > 0) {
+                                sheetHeightPx = size.height.toFloat()
+                            }
+                        }
+                        .offset { IntOffset(x = 0, y = totalOffsetY.roundToInt()) }
+                        .nestedScroll(nestedScrollConnection)
+                        .draggable(
+                            state = sheetDraggableState,
+                            orientation = Orientation.Vertical,
+                            onDragStopped = { velocity -> settleAfterDrag(velocity) }
+                        )
+                        // 拦截点击防止穿透到背景遮罩误关闭
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {}
+                        ),
+                    shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 0.dp,
+                    shadowElevation = 12.dp
                 ) {
-                    if (dragHandleVisible) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 12.dp, bottom = 10.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                    ) {
+                        if (dragHandleVisible) {
                             Box(
                                 modifier = Modifier
-                                    .width(36.dp)
-                                    .height(4.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f))
-                            )
+                                    .fillMaxWidth()
+                                    .padding(top = 12.dp, bottom = 10.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(36.dp)
+                                        .height(4.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f))
+                                )
+                            }
                         }
+                        content()
                     }
-                    content()
                 }
             }
         }

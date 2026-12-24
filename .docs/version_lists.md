@@ -4,6 +4,26 @@
 
 ---
 
+## v2.1.1（2026-12-24）· 小迭代
+### 新增（Added）
+- **Google Keep 风格 12 小时制（上午 / 下午）时间选择器组件（`NuntiaTimePickerDialog` / `formatTwelveHourTime`）**：
+  - 基于 Material 3 官方 `TimePickerDialog`、`TimePicker(is24Hour = false)` 与 `TimeInput` 构建单圈 12 刻度表盘与竖排「上午 / 下午」分段切换，彻底取代 24 刻度拥挤双圈表盘；
+  - 完整保留原生时钟指针最短弧平滑回弹、选中数字实时反色、选完小时自动切分钟及左下角「表盘 / 键盘输入」模式切换动画，并按简体中文资源兜底确保任意系统语言下均显示「上午 / 下午」；
+  - 补齐与 Google Keep / Google 时钟一致的原生触觉反馈（表盘步进 `CLOCK_TICK`，切换上午/下午、小时/分钟与输入模式 `CONTEXT_CLICK`），并在键盘输入模式下自动协同收起软键盘。
+- **全应用统一软键盘收起与焦点协调基础设施（`NuntiaKeyboardDismiss` / `NuntiaInputController` / `NuntiaTextFields`）**：
+  - 新增全局可复用 `NuntiaInputController`（`LocalNuntiaInputController`）、`Modifier.nuntiaDismissKeyboardOnOutsideTap()`、`Modifier.nuntiaKeepKeyboardOnTap()` 与 `NuntiaKeyboardDismissBox`，在 `PointerEventPass.Initial` 阶段监听轻触并结合 `WindowInsetsCompat.Type.ime()` 兼容 Gboard 及所有第三方 Android 输入法；
+  - 升级 `NuntiaSingleLineTextField` 与 `NuntiaOutlinedSingleLineTextField`，内置热区自动注册、焦点追踪、离场自动收起键盘及默认 `ImeAction.Done` 一键收起能力，统一覆盖「点击空白处 / 点击其他按钮控件 / 切换路由页面 / 输入框离场」全场景自动收起软键盘；「添加子任务」按钮标记保活热区，连续录入无键盘闪烁。
+
+### 优化（Changed）
+- **待办提醒时间全链路升级为中文 12 小时制「上午 / 下午」显示（`TodoEditorScreen` / `TodoViewModel`）**：
+  - 待办编辑页大号时刻胶囊同步展示「上午 / 下午 + 12 小时制等宽时刻」（如 `上午 09:30`、`下午 03:30`），待办列表页卡片时间徽章统一展示 `今天 上午 09:30`、`明天 下午 03:30` 等一致格式。
+
+### 修复（Fixed）
+- **修复编辑页弹出软键盘遮挡底部内容且无法收起的问题（`MainActivity` / `TodoEditorScreen` / `TaskEditorScreen` / `NuntiaBottomSheet`）**：
+  - 为 `NavHost` 补齐 `consumeWindowInsets(innerPadding)`，并为待办编辑页与任务编辑页接入 `imePadding()`，确保软键盘弹出时视口与 Snackbar 平滑避让键盘且无底部双重留白，随时可滚动至底部区域并点击任意空白或按钮收起键盘。
+
+---
+
 ## v2.1.0（2026-12-23）· 中迭代
 ### 优化（Changed）
 - **设置页图标语义对齐与文案精炼（`SettingsScreen`）**：

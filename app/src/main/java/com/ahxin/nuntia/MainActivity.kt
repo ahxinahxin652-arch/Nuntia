@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -51,8 +52,11 @@ import com.ahxin.nuntia.feature.settings.PermissionHealthScreen
 import com.ahxin.nuntia.feature.settings.SettingsScreen
 import com.ahxin.nuntia.feature.todo.editor.TodoEditorScreen
 import com.ahxin.nuntia.feature.todo.list.TodoScreen
+import com.ahxin.nuntia.ui.components.LocalNuntiaInputController
 import com.ahxin.nuntia.ui.components.LocalNuntiaSnackbarHostState
 import com.ahxin.nuntia.ui.components.NuntiaAddFab
+import com.ahxin.nuntia.ui.components.nuntiaDismissKeyboardOnOutsideTap
+import com.ahxin.nuntia.ui.components.rememberNuntiaInputController
 import com.ahxin.nuntia.ui.theme.LocalNuntiaMotion
 import com.ahxin.nuntia.ui.theme.NuntiaTheme
 import kotlinx.coroutines.Dispatchers
@@ -150,9 +154,19 @@ private fun NuntiaMainApp() {
     val showBottomBar = currentRoute in tabRouteSet
     val showAddFab = currentRoute == Routes.TASKS || currentRoute == Routes.TODO
     val sharedSnackbarHostState = remember { SnackbarHostState() }
+    val inputController = rememberNuntiaInputController()
 
-    CompositionLocalProvider(LocalNuntiaSnackbarHostState provides sharedSnackbarHostState) {
+    // 任意路由切换（含底部 Tab 切换、跳转编辑页或返回）自动清除焦点并收起软键盘
+    LaunchedEffect(currentRoute) {
+        inputController.dismissKeyboard()
+    }
+
+    CompositionLocalProvider(
+        LocalNuntiaSnackbarHostState provides sharedSnackbarHostState,
+        LocalNuntiaInputController provides inputController
+    ) {
         Scaffold(
+            modifier = Modifier.nuntiaDismissKeyboardOnOutsideTap(inputController),
             containerColor = MaterialTheme.colorScheme.background,
             snackbarHost = { SnackbarHost(sharedSnackbarHostState) },
             floatingActionButton = {
@@ -200,7 +214,8 @@ private fun NuntiaMainApp() {
                 startDestination = Routes.TASKS,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding),
+                    .padding(innerPadding)
+                    .consumeWindowInsets(innerPadding),
                 // 统一全局动效：一级 Tab 快退后显零重影，二级页平滑侧滑
                 enterTransition = {
                     if (targetState.destination.route in tabRouteSet && initialState.destination.route in tabRouteSet) {
