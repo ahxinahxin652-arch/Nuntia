@@ -2,13 +2,6 @@ package com.ahxin.nuntia.feature.cron.editor
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,12 +20,12 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Alarm
-import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.Vibration
@@ -56,11 +49,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ahxin.nuntia.core.cron.CronTemplates
@@ -78,14 +69,12 @@ import com.ahxin.nuntia.ui.components.SettingsGroupCard
 import com.ahxin.nuntia.ui.components.SettingsRowItem
 import com.ahxin.nuntia.ui.components.SettingsSectionTitle
 import com.ahxin.nuntia.ui.components.SettingsSwitchItem
-import com.ahxin.nuntia.ui.theme.LocalNuntiaMotion
 import com.ahxin.nuntia.ui.theme.StatusError
-import com.ahxin.nuntia.ui.theme.StatusSuccess
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 
 private enum class EditorSheet {
-    AUDIO, VIBRATION, CHANNEL, FINITE_REPEAT, POPUP_DURATION, ALARM_TIMEOUT, SNOOZE
+    SCHEDULE_PREVIEW, AUDIO, VIBRATION, CHANNEL, FINITE_REPEAT, POPUP_DURATION, ALARM_TIMEOUT, SNOOZE
 }
 
 /**
@@ -105,10 +94,8 @@ fun TaskEditorScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
-    val motion = LocalNuntiaMotion.current
 
     var activeSheet by remember { mutableStateOf<EditorSheet?>(null) }
-    var previewExpanded by remember { mutableStateOf(false) }
 
     LaunchedEffect(taskId) {
         viewModel.loadTask(taskId)
@@ -265,7 +252,7 @@ fun TaskEditorScreen(
                         NuntiaOutlinedSingleLineTextField(
                             value = state.cronExpr,
                             onValueChange = viewModel::updateCronExpr,
-                            placeholder = "分 时 日 月 周，如 */20 9-22 * * *",
+                            placeholder = "分 时 日 月 周，如 */20 8-10 * * 1-5",
                             fixedHeight = 52.dp,
                             isError = state.validation !is CronValidationResult.Valid,
                             textStyle = MaterialTheme.typography.bodyLarge.copy(
@@ -276,21 +263,22 @@ fun TaskEditorScreen(
                             shape = RoundedCornerShape(14.dp)
                         )
                     } else {
+                        val normalizedExpr = state.cronExpr.trim()
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                QuickCronPill("每 1 分钟", Modifier.weight(1f)) {
-                                    viewModel.updateCronExpr(CronTemplates.buildIntervalMinutes(1, 0, 23))
-                                }
-                                QuickCronPill("每 20 分钟", Modifier.weight(1f)) {
-                                    viewModel.updateCronExpr(CronTemplates.buildIntervalMinutes(20))
-                                }
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                QuickCronPill("每天 08:00", Modifier.weight(1f)) {
-                                    viewModel.updateCronExpr(CronTemplates.buildDailyFixed(8, 0))
-                                }
-                                QuickCronPill("工作日 09:30–18:30", Modifier.weight(1f)) {
-                                    viewModel.updateCronExpr("30 9-18 * * 1-5")
+                            CronTemplates.quickBuildTemplates.chunked(2).forEach { rowTemplates ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    rowTemplates.forEach { tpl ->
+                                        QuickCronPill(
+                                            text = tpl.label,
+                                            modifier = Modifier.weight(1f),
+                                            selected = normalizedExpr == tpl.cronExpr
+                                        ) {
+                                            viewModel.updateCronExpr(tpl.cronExpr)
+                                        }
+                                    }
+                                    if (rowTemplates.size == 1) {
+                                        Spacer(modifier = Modifier.weight(1f))
+                                    }
                                 }
                             }
                         }
@@ -298,15 +286,18 @@ fun TaskEditorScreen(
 
                     when (val v = state.validation) {
                         is CronValidationResult.Valid -> {
-                            CompactSchedulePreviewBar(
+                            ScheduleSummaryFooter(
                                 description = v.description,
-                                previews = state.previewStrings,
-                                expanded = previewExpanded,
-                                animMs = motion.screenFadeMs,
-                                onToggle = { previewExpanded = !previewExpanded }
+                                firstPreview = state.previewStrings.firstOrNull(),
+                                previewCount = state.previewStrings.size,
+                                onOpenPreview = { activeSheet = EditorSheet.SCHEDULE_PREVIEW }
                             )
                         }
                         is CronValidationResult.SyntaxError -> {
+                            HorizontalDivider(
+                                thickness = 0.5.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant
+                            )
                             Text(
                                 text = "✕ ${v.message}",
                                 style = MaterialTheme.typography.bodySmall,
@@ -468,6 +459,15 @@ fun TaskEditorScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 when (sheet) {
+                    EditorSheet.SCHEDULE_PREVIEW -> {
+                        val validDesc = (state.validation as? CronValidationResult.Valid)?.description
+                        SchedulePreviewSheetContent(
+                            cronExpr = state.cronExpr.trim(),
+                            description = validDesc,
+                            previews = state.previewStrings
+                        )
+                    }
+
                     EditorSheet.AUDIO -> {
                         Text("提示音", style = MaterialTheme.typography.titleMedium)
                         ChoiceRow("无声", state.audioType == AudioType.NONE) {
@@ -621,116 +621,155 @@ fun TaskEditorScreen(
     }
 }
 
+/**
+ * 定时规则卡片底部极简摘要区（对齐全站极简灰白靛蓝风格）：
+ * 完整展示多行自然语言频率（绝不截断），底部一行展示「下次触发」与右侧「预览 5 次 ›」抽屉入口。
+ */
 @Composable
-private fun CompactSchedulePreviewBar(
+private fun ScheduleSummaryFooter(
     description: String,
-    previews: List<String>,
-    expanded: Boolean,
-    animMs: Int,
-    onToggle: () -> Unit
+    firstPreview: String?,
+    previewCount: Int,
+    onOpenPreview: () -> Unit
 ) {
-    val followUps = remember(previews) { previews.drop(1) }
-    val arrowRotation by animateFloatAsState(
-        targetValue = if (expanded) 180f else 0f,
-        animationSpec = tween(durationMillis = animMs),
-        label = "previewArrowRotation"
-    )
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(StatusSuccess.copy(alpha = 0.09f))
-            .clickable(enabled = followUps.isNotEmpty(), onClick = onToggle)
-            .padding(horizontal = 12.dp, vertical = 10.dp)
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
+        HorizontalDivider(
+            thickness = 0.5.dp,
+            color = MaterialTheme.colorScheme.outlineVariant
+        )
+        Text(
+            text = description,
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        if (firstPreview != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
                 Text(
-                    text = "✓ $description",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = StatusSuccess,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    text = "下次：$firstPreview",
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f)
                 )
-                val firstPreview = previews.firstOrNull()
-                if (firstPreview != null) {
+                if (previewCount > 0) {
                     Text(
-                        text = "下次：$firstPreview",
-                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 2.dp)
-                    )
-                }
-            }
-            if (followUps.isNotEmpty()) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(start = 8.dp)
-                ) {
-                    Text(
-                        text = if (expanded) "收起" else "后续 ${followUps.size} 次",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = StatusSuccess,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Icon(
-                        imageVector = Icons.Rounded.ExpandMore,
-                        contentDescription = null,
-                        tint = StatusSuccess,
+                        text = "预览 $previewCount 次 ›",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier
-                            .size(16.dp)
-                            .rotate(arrowRotation)
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(onClick = onOpenPreview)
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
                     )
                 }
             }
         }
+    }
+}
 
-        AnimatedVisibility(
-            visible = expanded && followUps.isNotEmpty(),
-            enter = expandVertically(tween(animMs)) + fadeIn(tween(animMs)),
-            exit = shrinkVertically(tween(animMs)) + fadeOut(tween(animMs))
+/**
+ * 未来 5 次预计触发时刻表底部抽屉内容。
+ */
+@Composable
+private fun SchedulePreviewSheetContent(
+    cronExpr: String,
+    description: String?,
+    previews: List<String>
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = "未来 ${previews.size} 次预计触发",
+            style = MaterialTheme.typography.titleMedium
+        )
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .padding(horizontal = 8.dp, vertical = 4.dp)
         ) {
-            Column(
-                modifier = Modifier.padding(top = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+            Text(
+                text = cronExpr,
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+    if (!description.isNullOrBlank()) {
+        Text(
+            text = description,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        previews.forEachIndexed { index, timeStr ->
+            val isFirst = index == 0
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(
+                        if (isFirst) MaterialTheme.colorScheme.primaryContainer
+                        else MaterialTheme.colorScheme.surfaceVariant
+                    )
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                HorizontalDivider(
-                    thickness = 0.5.dp,
-                    color = StatusSuccess.copy(alpha = 0.22f)
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                followUps.chunked(2).forEachIndexed { rowIdx, pair ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(22.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (isFirst) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)
+                            ),
+                        contentAlignment = Alignment.Center
                     ) {
-                        pair.forEachIndexed { colIdx, timeStr ->
-                            val seq = rowIdx * 2 + colIdx + 2
-                            val badge = when (seq) {
-                                2 -> "②"
-                                3 -> "③"
-                                4 -> "④"
-                                5 -> "⑤"
-                                else -> "$seq."
-                            }
-                            Text(
-                                text = "$badge $timeStr",
-                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.weight(1f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        if (pair.size == 1) {
-                            Spacer(modifier = Modifier.weight(1f))
-                        }
+                        Text(
+                            text = (index + 1).toString(),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isFirst) MaterialTheme.colorScheme.onPrimary
+                            else MaterialTheme.colorScheme.onSurface
+                        )
                     }
+                    Text(
+                        text = timeStr,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                        fontWeight = if (isFirst) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (isFirst) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                if (isFirst) {
+                    Text(
+                        text = "下一次",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
                 }
             }
         }

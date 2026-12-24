@@ -11,7 +11,7 @@
   - `app/src/main/java/com/ahxin/nuntia/core/database/TodoItemEntity.kt`（表 `todo_items`，内含 `@Serializable data class TodoSubtask` 序列化至 `subtasks_json`）
   - `app/src/main/java/com/ahxin/nuntia/core/database/TodoDao.kt`、`TodoRepository.kt`（返回 `SubtaskToggleOutcome`）
 - **UI 与状态层**：
-  - 列表：`feature/todo/list/TodoScreen.kt` → `TodoViewModel.kt`（`TodoListUiState`、`TodoCardUiModel`、`TodoFilter`、`TodoSectionBucket`、`TodoSnackbarEvent`，提醒时间统一按中文 12 小时制「上午 / 下午 hh:mm」展示）
+  - 列表：`feature/todo/list/TodoScreen.kt` → `TodoViewModel.kt`（`TodoListUiState`、`TodoCardUiModel`、`TodoFilter`、`TodoSectionBucket`、`TodoSnackbarEvent`，提醒时间统一按中文 12 小时制「上午 / 下午 hh:mm」展示，已完成区采用一体化「归档收纳卡」+ `LocalNuntiaMotion` 丝滑生长动画）
   - 编辑：`feature/todo/editor/TodoEditorScreen.kt` → `TodoEditorViewModel.kt`（`TodoEditorUiState`，复用 `feature/cron/editor/ReminderStylePreset`、Google Keep 风格 12 小时制 `NuntiaTimePickerDialog` 与全站统一软键盘收起基础设施 `NuntiaInputController`）
 
 ## 核心状态流转与跨组件链路
