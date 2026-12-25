@@ -84,6 +84,36 @@ class AlarmScheduler(
         rescheduleNext(syncDaemonNotification = true, forceReregister = false)
     }
 
+    override suspend fun inspectUpcomingSlots(): List<PlannedAlarmSlot> {
+        return rescheduleMutex.withLock {
+            computeUpcomingSlotDetailsUnlocked()
+        }
+    }
+
+    override suspend fun forceRescheduleAndInspectSlots(): List<PlannedAlarmSlot> {
+        rescheduleNext(syncDaemonNotification = true, forceReregister = true)
+        return rescheduleMutex.withLock {
+            computeUpcomingSlotDetailsUnlocked()
+        }
+    }
+
+    private suspend fun computeUpcomingSlotDetailsUnlocked(): List<PlannedAlarmSlot> {
+        val now = clock.nowMillis()
+        val prefs = prefsRepo.getSnapshot()
+        val policy = prefs.toScheduleWindowPolicy(now)
+        val zone = clock.currentZoneId()
+        val enabledTasks = taskDao.getEnabledTasks()
+        val pendingTodos = todoDao.getPendingReminderTodos()
+        return AlarmSlotPlanner.planUpcomingSlotDetails(
+            tasks = enabledTasks,
+            todos = pendingTodos,
+            nowMillis = now,
+            zoneId = zone,
+            policy = policy,
+            maxSlots = MAX_ALARM_SLOTS
+        )
+    }
+
     override suspend fun rescheduleIfStaleOrUnregistered(graceMs: Long): Boolean {
         return rescheduleIfStaleOrUnregistered(
             graceMs = graceMs,

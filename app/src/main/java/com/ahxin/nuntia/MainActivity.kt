@@ -50,6 +50,7 @@ import com.ahxin.nuntia.feature.cron.editor.TaskEditorScreen
 import com.ahxin.nuntia.feature.cron.list.HomeScreen
 import com.ahxin.nuntia.feature.logs.LogsScreen
 import com.ahxin.nuntia.feature.onboarding.PrivacyOnboardingScreen
+import com.ahxin.nuntia.feature.settings.AlarmSlotPreviewScreen
 import com.ahxin.nuntia.feature.settings.PermissionHealthScreen
 import com.ahxin.nuntia.feature.settings.SettingsScreen
 import com.ahxin.nuntia.feature.todo.editor.TodoEditorScreen
@@ -71,6 +72,7 @@ private object Routes {
     const val SETTINGS = "settings"
     const val EDITOR = "editor/{taskId}"
     const val TODO_EDITOR = "todo_editor/{todoId}"
+    const val ALARM_SLOTS = "alarm_slots"
     const val LOGS = "logs"
     const val PERMISSIONS = "permissions"
 
@@ -267,6 +269,7 @@ private fun NuntiaMainApp() {
                 }
                 composable(Routes.SETTINGS) {
                     SettingsScreen(
+                        onOpenAlarmSlots = { navController.navigate(Routes.ALARM_SLOTS) },
                         onOpenLogs = { navController.navigate(Routes.LOGS) },
                         onOpenPermissions = { navController.navigate(Routes.PERMISSIONS) }
                     )
@@ -290,6 +293,9 @@ private fun NuntiaMainApp() {
                         todoId = todoId,
                         onBack = { navController.popBackStack() }
                     )
+                }
+                composable(Routes.ALARM_SLOTS) {
+                    AlarmSlotPreviewScreen(onBack = { navController.popBackStack() })
                 }
                 composable(Routes.LOGS) {
                     LogsScreen(onBack = { navController.popBackStack() })

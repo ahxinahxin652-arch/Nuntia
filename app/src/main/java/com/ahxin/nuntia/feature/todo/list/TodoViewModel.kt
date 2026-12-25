@@ -119,16 +119,46 @@ data class TodoSnackbarEvent(
 }
 
 /**
- * 待办清单主页聚合 UI 状态（极简三分组 + 多选批量管理）。
+ * 判断单条待办（标题或任意子任务）是否命中搜索关键词（不区分大小写）。
+ */
+internal fun matchesTodoSearchQuery(
+    entity: TodoItemEntity,
+    subtasks: List<TodoSubtask>,
+    query: String
+): Boolean {
+    val q = query.trim()
+    if (q.isEmpty()) return true
+    if (entity.title.contains(q, ignoreCase = true)) return true
+    return subtasks.any { it.title.contains(q, ignoreCase = true) }
+}
+
+/**
+ * 判断待办是否存在命中搜索关键词的子任务，用于搜索态自动临时展开并高亮。
+ */
+internal fun hasMatchingSubtaskForQuery(
+    subtasks: List<TodoSubtask>,
+    query: String
+): Boolean {
+    val q = query.trim()
+    if (q.isEmpty()) return false
+    return subtasks.any { it.title.contains(q, ignoreCase = true) }
+}
+
+/**
+ * 待办清单主页聚合 UI 状态（极简三分组 + 搜索过滤 + 多选批量管理）。
  */
 data class TodoListUiState(
     val isLoading: Boolean = true,
     val filter: TodoFilter = TodoFilter.ALL,
+    val isSearchActive: Boolean = false,
+    val searchQuery: String = "",
     val pinnedItems: List<TodoCardUiModel> = emptyList(),
     val pendingItems: List<TodoCardUiModel> = emptyList(),
     val completedItems: List<TodoCardUiModel> = emptyList(),
     val expandedTodoIds: Set<Long> = emptySet(),
+    val autoExpandedSearchTodoIds: Set<Long> = emptySet(),
     val isCompletedSectionExpanded: Boolean = false,
+    val autoExpandCompletedForSearch: Boolean = false,
     val isSelectionMode: Boolean = false,
     val selectedTodoIds: Set<Long> = emptySet(),
     val isDraggingTodo: Boolean = false,
@@ -146,6 +176,8 @@ data class TodoListUiState(
 
 private data class LocalViewSelectionState(
     val filter: TodoFilter = TodoFilter.ALL,
+    val isSearchActive: Boolean = false,
+    val searchQuery: String = "",
     val expandedTodoIds: Set<Long> = emptySet(),
     val completedExpanded: Boolean = false,
     val isSelectionMode: Boolean = false,
@@ -235,9 +267,27 @@ class TodoViewModel(
             TodoFilter.CHECKLIST -> item.entity.reminderAt == null
         }
 
-        val filteredPinned = allPinned.filter(::matchesFilter)
-        val filteredPending = allPending.filter(::matchesFilter)
-        val filteredCompleted = if (sel.filter == TodoFilter.ALL) allCompleted else emptyList()
+        val activeQuery = if (sel.isSearchActive) sel.searchQuery.trim() else ""
+        fun matchesSearch(item: TodoCardUiModel): Boolean =
+            matchesTodoSearchQuery(item.entity, item.subtasks, activeQuery)
+
+        val filteredPinned = allPinned.filter { matchesFilter(it) && matchesSearch(it) }
+        val filteredPending = allPending.filter { matchesFilter(it) && matchesSearch(it) }
+        val filteredCompleted = if (sel.filter == TodoFilter.ALL) {
+            allCompleted.filter(::matchesSearch)
+        } else {
+            emptyList()
+        }
+
+        val autoExpandedSearchIds = if (activeQuery.isEmpty()) {
+            emptySet()
+        } else {
+            buildSet {
+                filteredPinned.forEach { if (hasMatchingSubtaskForQuery(it.subtasks, activeQuery)) add(it.entity.id) }
+                filteredPending.forEach { if (hasMatchingSubtaskForQuery(it.subtasks, activeQuery)) add(it.entity.id) }
+                filteredCompleted.forEach { if (hasMatchingSubtaskForQuery(it.subtasks, activeQuery)) add(it.entity.id) }
+            }
+        }
 
         val visibleIds = buildSet {
             filteredPinned.forEach { add(it.entity.id) }
@@ -249,11 +299,15 @@ class TodoViewModel(
         TodoListUiState(
             isLoading = false,
             filter = sel.filter,
+            isSearchActive = sel.isSearchActive,
+            searchQuery = sel.searchQuery,
             pinnedItems = filteredPinned,
             pendingItems = filteredPending,
             completedItems = filteredCompleted,
             expandedTodoIds = sel.expandedTodoIds,
+            autoExpandedSearchTodoIds = autoExpandedSearchIds,
             isCompletedSectionExpanded = sel.completedExpanded,
+            autoExpandCompletedForSearch = activeQuery.isNotEmpty() && filteredCompleted.isNotEmpty(),
             isSelectionMode = sel.isSelectionMode && visibleIds.isNotEmpty(),
             selectedTodoIds = activeSelectedIds,
             isDraggingTodo = sel.isDraggingTodo,
@@ -271,6 +325,39 @@ class TodoViewModel(
 
     fun selectFilter(filter: TodoFilter) {
         selectionState.update { it.copy(filter = filter) }
+    }
+
+    /**
+     * 进入待办搜索态（自动退出多选与拖拽锁定，不影响原有展开记录）。
+     */
+    fun openSearch() {
+        selectionState.update {
+            it.copy(
+                isSearchActive = true,
+                isSelectionMode = false,
+                selectedTodoIds = emptySet(),
+                isDraggingTodo = false
+            )
+        }
+    }
+
+    /**
+     * 更新待办搜索关键词（实时过滤标题与子任务）。
+     */
+    fun updateSearchQuery(query: String) {
+        selectionState.update { it.copy(searchQuery = query) }
+    }
+
+    /**
+     * 退出待办搜索态并清空关键词，恢复常态列表展示。
+     */
+    fun closeSearch() {
+        selectionState.update {
+            it.copy(
+                isSearchActive = false,
+                searchQuery = ""
+            )
+        }
     }
 
     fun toggleExpanded(todoId: Long) {

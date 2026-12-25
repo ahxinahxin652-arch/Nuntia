@@ -2,6 +2,7 @@ package com.ahxin.nuntia.core.scheduler
 
 import com.ahxin.nuntia.core.cron.ScheduleWindowPolicy
 import com.ahxin.nuntia.core.database.CronTaskEntity
+import com.ahxin.nuntia.core.database.TodoItemEntity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -214,5 +215,54 @@ class AlarmSlotPlannerTest {
             ),
             mergedSlots
         )
+    }
+
+    @Test
+    fun `planUpcomingSlotDetails preserves source attribution and merges same-second triggers`() {
+        val now = zdt(2026, 12, 8, 9, 0)
+        val t0930 = zdt(2026, 12, 8, 9, 30)
+        val t1000 = zdt(2026, 12, 8, 10, 0)
+        val snoozeAt = zdt(2026, 12, 8, 9, 45)
+
+        val cronTask = task(1, "0 * * * *", t1000, snoozedUntil = snoozeAt).copy(title = "护眼提醒")
+        val todoSameWindow = TodoItemEntity(
+            id = 10L,
+            title = "出门办证",
+            reminderAt = t1000 + 400L,
+            reminderFired = false,
+            isCompleted = false
+        )
+        val todoEarlier = TodoItemEntity(
+            id = 11L,
+            title = "上午开会",
+            reminderAt = t0930,
+            reminderFired = false,
+            isCompleted = false
+        )
+
+        val details = AlarmSlotPlanner.planUpcomingSlotDetails(
+            tasks = listOf(cronTask),
+            todos = listOf(todoSameWindow, todoEarlier),
+            nowMillis = now,
+            zoneId = zone,
+            policy = ScheduleWindowPolicy(),
+            maxSlots = 4
+        )
+
+        assertEquals(4, details.size)
+        // Slot 0: 09:30 待办
+        assertEquals(t0930, details[0].triggerAtMillis)
+        assertEquals(listOf(PlannedSlotSource(PlannedSlotSourceType.TODO_ITEM, "上午开会", 11L)), details[0].sources)
+        // Slot 1: 09:45 Snooze
+        assertEquals(snoozeAt, details[1].triggerAtMillis)
+        assertEquals(listOf(PlannedSlotSource(PlannedSlotSourceType.SNOOZE, "护眼提醒", 1L)), details[1].sources)
+        // Slot 2: 10:00 合并周期任务 + 1 秒内待办
+        assertEquals(t1000, details[2].triggerAtMillis)
+        assertEquals(2, details[2].sources.size)
+        assertEquals(PlannedSlotSourceType.CRON_TASK, details[2].sources[0].type)
+        assertEquals(PlannedSlotSourceType.TODO_ITEM, details[2].sources[1].type)
+        assertEquals("出门办证", details[2].sources[1].title)
+        // Slot 3: 11:00 周期任务下一次
+        assertEquals(zdt(2026, 12, 8, 11, 0), details[3].triggerAtMillis)
     }
 }

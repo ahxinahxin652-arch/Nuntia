@@ -15,4 +15,6 @@ interface AlarmRescheduler {
     fun isInexactFallbackActive(): Boolean = false
     fun scheduleTestTrigger(taskId: Long, delayMs: Long = 5_000L): Boolean
     fun scheduleTodoTestTrigger(todoId: Long, delayMs: Long = 5_000L): Boolean = false
+    suspend fun inspectUpcomingSlots(): List<PlannedAlarmSlot> = emptyList()
+    suspend fun forceRescheduleAndInspectSlots(): List<PlannedAlarmSlot> = emptyList()
 }

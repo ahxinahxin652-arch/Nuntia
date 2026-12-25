@@ -20,6 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.FactCheck
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material.icons.rounded.Assessment
 import androidx.compose.material.icons.rounded.Backup
@@ -93,6 +94,7 @@ private enum class SettingsSheet {
  */
 @Composable
 fun SettingsScreen(
+    onOpenAlarmSlots: () -> Unit,
     onOpenLogs: () -> Unit,
     onOpenPermissions: () -> Unit,
     viewModel: SettingsViewModel = koinViewModel()
@@ -185,6 +187,11 @@ fun SettingsScreen(
                     title = "界面动画",
                     value = prefs.animationLevel.displayName,
                     onClick = { activeSheet = SettingsSheet.ANIMATION }
+                )
+                SettingsRowItem(
+                    icon = Icons.Rounded.Alarm,
+                    title = "闹钟槽预览",
+                    onClick = onOpenAlarmSlots
                 )
                 SettingsRowItem(
                     icon = Icons.Rounded.Assessment,

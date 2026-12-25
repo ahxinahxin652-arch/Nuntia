@@ -42,6 +42,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Checklist
@@ -52,6 +53,7 @@ import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -78,24 +80,35 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ahxin.nuntia.core.database.ReminderUiMode
 import com.ahxin.nuntia.core.database.TodoItemEntity
 import com.ahxin.nuntia.core.database.TodoSubtask
+import com.ahxin.nuntia.ui.components.LocalNuntiaInputController
 import com.ahxin.nuntia.ui.components.LocalNuntiaSnackbarHostState
 import com.ahxin.nuntia.ui.components.NuntiaBottomSheet
 import com.ahxin.nuntia.ui.components.NuntiaReorderableSubtaskList
+import com.ahxin.nuntia.ui.components.NuntiaSingleLineTextField
 import com.ahxin.nuntia.ui.components.NuntiaTabTopBar
+import com.ahxin.nuntia.ui.components.nuntiaKeepKeyboardOnTap
 import com.ahxin.nuntia.ui.theme.AnimationLevel
 import com.ahxin.nuntia.ui.theme.LocalNuntiaMotion
 import com.ahxin.nuntia.ui.theme.StatusError
@@ -131,6 +144,7 @@ fun TodoScreen(
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     val motion = LocalNuntiaMotion.current
+    val inputController = LocalNuntiaInputController.current
 
     var actionItem by remember { mutableStateOf<TodoCardUiModel?>(null) }
     // 冻结最后一次非零已选数量，杜绝退出多选淡出过渡帧闪跳成「已选 0 项」
@@ -142,11 +156,27 @@ fun TodoScreen(
         frozenSelectionCount = uiState.selectedTodoIds.size
     }
 
-    BackHandler(enabled = uiState.isSelectionMode) {
-        viewModel.clearSelection()
+    // 返回键遵循严格栈式退场：多选态 -> 保留原词的搜索态 -> 常态列表
+    BackHandler(enabled = uiState.isSelectionMode || uiState.isSearchActive) {
+        if (uiState.isSelectionMode) {
+            viewModel.clearSelection()
+        } else {
+            inputController?.dismissKeyboard()
+            viewModel.closeSearch()
+        }
+    }
+
+    // 搜索态滚动列表或切入多选时自动收起软键盘，减少遮挡
+    LaunchedEffect(listState.isScrollInProgress, uiState.isSearchActive) {
+        if (listState.isScrollInProgress && uiState.isSearchActive) {
+            inputController?.dismissKeyboard()
+        }
     }
 
     LaunchedEffect(uiState.isSelectionMode) {
+        if (uiState.isSelectionMode) {
+            inputController?.dismissKeyboard()
+        }
         if (wasInSelectionMode && !uiState.isSelectionMode) {
             lastSelectionExitUptimeMs = SystemClock.uptimeMillis()
         }
@@ -198,14 +228,52 @@ fun TodoScreen(
                 animationSpec = tween(durationMillis = fadeMs, easing = FastOutSlowInEasing),
                 label = "todoSelectionBarProgress"
             )
-            // 以 NuntiaTabTopBar 为唯一高度锚点，多选顶栏 matchParentSize 叠层交叉淡入淡出，彻底消除切换时列表上下跳动
+            val searchBarProgress by animateFloatAsState(
+                targetValue = if (uiState.isSearchActive && !uiState.isSelectionMode) 1f else 0f,
+                animationSpec = tween(durationMillis = fadeMs, easing = FastOutSlowInEasing),
+                label = "todoSearchBarProgress"
+            )
+            val normalBarAlpha = (1f - maxOf(selectionBarProgress, searchBarProgress)).coerceIn(0f, 1f)
+
+            // 三态等高叠层顶栏（多选 > 搜索 > 常态），以 NuntiaTabTopBar 为唯一高度锚点，任意切换零垂直跳动
             Box(modifier = Modifier.fillMaxWidth()) {
                 NuntiaTabTopBar(
                     title = "待办",
                     subtitle = topBarSubtitle,
                     isScrolled = listState.canScrollBackward,
-                    modifier = Modifier.graphicsLayer { alpha = 1f - selectionBarProgress }
+                    modifier = Modifier.graphicsLayer { alpha = normalBarAlpha },
+                    actions = {
+                        IconButton(
+                            onClick = viewModel::openSearch,
+                            enabled = !uiState.isSelectionMode && !uiState.isSearchActive,
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surface)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Search,
+                                contentDescription = "搜索待办",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 )
+                if ((uiState.isSearchActive && !uiState.isSelectionMode) || searchBarProgress > 0.01f) {
+                    TodoSearchTopBar(
+                        query = uiState.searchQuery,
+                        active = uiState.isSearchActive && !uiState.isSelectionMode,
+                        isScrolled = listState.canScrollBackward,
+                        onQueryChange = viewModel::updateSearchQuery,
+                        onClearQuery = { viewModel.updateSearchQuery("") },
+                        onClose = {
+                            inputController?.dismissKeyboard()
+                            viewModel.closeSearch()
+                        },
+                        modifier = Modifier
+                            .matchParentSize()
+                            .graphicsLayer { alpha = searchBarProgress }
+                    )
+                }
                 if (uiState.isSelectionMode || selectionBarProgress > 0.01f) {
                     TodoSelectionTopBar(
                         selectedCount = frozenSelectionCount,
@@ -243,14 +311,22 @@ fun TodoScreen(
             if (uiState.isLoading) {
                 Spacer(modifier = Modifier.fillMaxSize())
             } else if (!uiState.hasAnyActiveOrCompletedInFilter) {
-                EmptyTodoCard(
-                    filter = uiState.filter,
-                    onCreateTodo = onCreateTodo
-                )
+                if (uiState.isSearchActive && uiState.searchQuery.isNotBlank()) {
+                    EmptySearchTodoCard(
+                        query = uiState.searchQuery.trim(),
+                        onClearQuery = { viewModel.updateSearchQuery("") }
+                    )
+                } else {
+                    EmptyTodoCard(
+                        filter = uiState.filter,
+                        onCreateTodo = onCreateTodo
+                    )
+                }
             } else {
                 val hasPinned = uiState.pinnedItems.isNotEmpty()
                 val hasPending = uiState.pendingItems.isNotEmpty()
                 val hasAnyUncompleted = hasPinned || hasPending
+                val activeHighlightQuery = if (uiState.isSearchActive) uiState.searchQuery.trim() else ""
 
                 LazyColumn(
                     state = listState,
@@ -275,7 +351,8 @@ fun TodoScreen(
                                 },
                                 spacing = 8.dp,
                                 itemShape = RoundedCornerShape(20.dp),
-                                enabled = uiState.pinnedItems.size > 1,
+                                // 搜索态自动禁止待办卡拖拽排序防污染全局 sort_order，长按直接进入多选
+                                enabled = !uiState.isSearchActive && uiState.pinnedItems.size > 1,
                                 onDragActiveChange = viewModel::setDraggingTodo,
                                 onDragMoveStart = viewModel::collapseAllExpandedTodos,
                                 onLongPressReleaseWithoutDrag = { item ->
@@ -288,11 +365,15 @@ fun TodoScreen(
                             ) { item, isDragging ->
                                 TodoAccordionCard(
                                     item = item,
-                                    isExpanded = !uiState.isSelectionMode && !uiState.isDraggingTodo && item.entity.id in uiState.expandedTodoIds,
+                                    isExpanded = !uiState.isSelectionMode &&
+                                        !uiState.isDraggingTodo &&
+                                        (item.entity.id in uiState.expandedTodoIds ||
+                                            item.entity.id in uiState.autoExpandedSearchTodoIds),
                                     isSelectionMode = uiState.isSelectionMode,
                                     isSelected = item.entity.id in uiState.selectedTodoIds,
                                     isDragging = isDragging,
                                     isDraggingAnyTodo = uiState.isDraggingTodo,
+                                    highlightQuery = activeHighlightQuery,
                                     onCardClick = {
                                         if (uiState.isDraggingTodo) return@TodoAccordionCard
                                         if (uiState.isSelectionMode) {
@@ -348,7 +429,8 @@ fun TodoScreen(
                                 },
                                 spacing = 8.dp,
                                 itemShape = RoundedCornerShape(20.dp),
-                                enabled = uiState.pendingItems.size > 1,
+                                // 搜索态自动禁止待办卡拖拽排序防污染全局 sort_order，长按直接进入多选
+                                enabled = !uiState.isSearchActive && uiState.pendingItems.size > 1,
                                 onDragActiveChange = viewModel::setDraggingTodo,
                                 onDragMoveStart = viewModel::collapseAllExpandedTodos,
                                 onLongPressReleaseWithoutDrag = { item ->
@@ -361,11 +443,15 @@ fun TodoScreen(
                             ) { item, isDragging ->
                                 TodoAccordionCard(
                                     item = item,
-                                    isExpanded = !uiState.isSelectionMode && !uiState.isDraggingTodo && item.entity.id in uiState.expandedTodoIds,
+                                    isExpanded = !uiState.isSelectionMode &&
+                                        !uiState.isDraggingTodo &&
+                                        (item.entity.id in uiState.expandedTodoIds ||
+                                            item.entity.id in uiState.autoExpandedSearchTodoIds),
                                     isSelectionMode = uiState.isSelectionMode,
                                     isSelected = item.entity.id in uiState.selectedTodoIds,
                                     isDragging = isDragging,
                                     isDraggingAnyTodo = uiState.isDraggingTodo,
+                                    highlightQuery = activeHighlightQuery,
                                     onCardClick = {
                                         if (uiState.isDraggingTodo) return@TodoAccordionCard
                                         if (uiState.isSelectionMode) {
@@ -407,11 +493,12 @@ fun TodoScreen(
                         item(key = "section_completed_archive") {
                             CompletedTodoArchiveCard(
                                 items = uiState.completedItems,
-                                expanded = uiState.isCompletedSectionExpanded,
-                                expandedTodoIds = uiState.expandedTodoIds,
+                                expanded = uiState.isCompletedSectionExpanded || uiState.autoExpandCompletedForSearch,
+                                expandedTodoIds = uiState.expandedTodoIds + uiState.autoExpandedSearchTodoIds,
                                 isSelectionMode = uiState.isSelectionMode,
                                 selectedTodoIds = uiState.selectedTodoIds,
                                 isDraggingAnyTodo = uiState.isDraggingTodo,
+                                highlightQuery = activeHighlightQuery,
                                 topSpacing = if (hasAnyUncompleted) 12.dp else 4.dp,
                                 onToggleSection = viewModel::toggleCompletedSection,
                                 onCardClick = { item ->
@@ -518,6 +605,116 @@ fun TodoScreen(
                 }
             }
         }
+    }
+}
+
+/**
+ * 极简待办搜索顶栏（方案 A，与 NuntiaTabTopBar 等高重合）：
+ * 左侧返回退出搜索，中间圆角胶囊搜索框自动聚焦并复用全站软键盘收起体系，右侧一键清空。
+ */
+@Composable
+private fun TodoSearchTopBar(
+    query: String,
+    active: Boolean,
+    isScrolled: Boolean,
+    onQueryChange: (String) -> Unit,
+    onClearQuery: () -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val motion = LocalNuntiaMotion.current
+    val focusRequester = remember { FocusRequester() }
+    val dividerAlpha by animateFloatAsState(
+        targetValue = if (isScrolled) 0.65f else 0f,
+        animationSpec = tween(durationMillis = motion.screenFadeMs),
+        label = "searchTopBarDivider"
+    )
+
+    LaunchedEffect(active) {
+        if (active && query.isEmpty()) {
+            focusRequester.requestFocus()
+        }
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(start = 4.dp, end = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(
+                onClick = onClose,
+                enabled = active
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = "退出搜索",
+                    tint = MaterialTheme.colorScheme.onBackground
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(40.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(
+                        width = 1.dp,
+                        color = if (query.isNotBlank()) {
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant
+                        },
+                        shape = RoundedCornerShape(999.dp)
+                    )
+                    .padding(start = 12.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Search,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
+                )
+                NuntiaSingleLineTextField(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    placeholder = "搜索待办或子任务",
+                    fixedHeight = 26.dp,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    modifier = Modifier
+                        .weight(1f)
+                        .focusRequester(focusRequester)
+                )
+                if (query.isNotEmpty()) {
+                    IconButton(
+                        onClick = onClearQuery,
+                        enabled = active,
+                        modifier = Modifier
+                            .size(32.dp)
+                            .nuntiaKeepKeyboardOnTap()
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = "清空搜索词",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+            }
+        }
+        HorizontalDivider(
+            thickness = 0.5.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = dividerAlpha),
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
     }
 }
 
@@ -714,6 +911,7 @@ private fun CompletedTodoArchiveCard(
     isSelectionMode: Boolean,
     selectedTodoIds: Set<Long>,
     isDraggingAnyTodo: Boolean,
+    highlightQuery: String,
     topSpacing: Dp,
     onToggleSection: () -> Unit,
     onCardClick: (TodoCardUiModel) -> Unit,
@@ -871,6 +1069,7 @@ private fun CompletedTodoArchiveCard(
                                 isSelectionMode = isSelectionMode,
                                 isSelected = rowSelected,
                                 isDraggingAnyTodo = isDraggingAnyTodo,
+                                highlightQuery = highlightQuery,
                                 onCardClick = { onCardClick(item) },
                                 onCardLongPress = { onLongPressItem(item) },
                                 onToggleExpand = { onToggleExpand(item.entity.id) },
@@ -899,6 +1098,7 @@ private fun TodoAccordionCard(
     isSelected: Boolean,
     isDragging: Boolean,
     isDraggingAnyTodo: Boolean,
+    highlightQuery: String,
     onCardClick: () -> Unit,
     onToggleExpand: () -> Unit,
     onToggleParent: () -> Unit,
@@ -955,6 +1155,7 @@ private fun TodoAccordionCard(
             isSelectionMode = isSelectionMode,
             isSelected = isSelected,
             isDraggingAnyTodo = isDraggingAnyTodo,
+            highlightQuery = highlightQuery,
             onCardClick = onCardClick,
             onCardLongPress = null,
             onToggleExpand = onToggleExpand,
@@ -976,6 +1177,7 @@ private fun TodoCardBodyContent(
     isSelectionMode: Boolean,
     isSelected: Boolean,
     isDraggingAnyTodo: Boolean,
+    highlightQuery: String,
     onCardClick: () -> Unit,
     onCardLongPress: (() -> Unit)?,
     onToggleExpand: () -> Unit,
@@ -1068,8 +1270,10 @@ private fun TodoCardBodyContent(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
+                    val highlightBg = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+                    val highlightFg = MaterialTheme.colorScheme.primary
                     Text(
-                        text = todo.title,
+                        text = buildSearchHighlightedText(todo.title, highlightQuery, highlightBg, highlightFg),
                         style = MaterialTheme.typography.titleMedium,
                         color = if (todo.isCompleted || isArchivedRow) {
                             MaterialTheme.colorScheme.onSurfaceVariant
@@ -1272,6 +1476,7 @@ private fun TodoCardBodyContent(
                     SpacedSubtaskItemRow(
                         subtask = subtask,
                         isDragging = isDragging,
+                        highlightQuery = highlightQuery,
                         onClick = { onToggleSubtask(subtask.id) }
                     )
                 }
@@ -1304,6 +1509,7 @@ private fun TodoCardBodyContent(
 private fun SpacedSubtaskItemRow(
     subtask: TodoSubtask,
     isDragging: Boolean = false,
+    highlightQuery: String = "",
     onClick: () -> Unit
 ) {
     val bgColor = when {
@@ -1350,8 +1556,10 @@ private fun SpacedSubtaskItemRow(
             }
         }
 
+        val highlightBg = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+        val highlightFg = MaterialTheme.colorScheme.primary
         Text(
-            text = subtask.title,
+            text = buildSearchHighlightedText(subtask.title, highlightQuery, highlightBg, highlightFg),
             style = MaterialTheme.typography.bodyMedium,
             color = if (subtask.isCompleted) {
                 MaterialTheme.colorScheme.onSurfaceVariant
@@ -1431,6 +1639,74 @@ private fun TodoBatchSelectionCheckbox(
                 tint = MaterialTheme.colorScheme.onPrimary,
                 modifier = Modifier.size(14.dp)
             )
+        }
+    }
+}
+
+private fun buildSearchHighlightedText(
+    text: String,
+    query: String,
+    highlightBackground: Color,
+    highlightForeground: Color
+): AnnotatedString {
+    val q = query.trim()
+    if (q.isEmpty()) return AnnotatedString(text)
+    return buildAnnotatedString {
+        var cursor = 0
+        while (cursor < text.length) {
+            val matchIndex = text.indexOf(q, startIndex = cursor, ignoreCase = true)
+            if (matchIndex < 0) {
+                append(text.substring(cursor))
+                break
+            }
+            if (matchIndex > cursor) {
+                append(text.substring(cursor, matchIndex))
+            }
+            withStyle(
+                SpanStyle(
+                    background = highlightBackground,
+                    color = highlightForeground,
+                    fontWeight = FontWeight.SemiBold
+                )
+            ) {
+                append(text.substring(matchIndex, matchIndex + q.length))
+            }
+            cursor = matchIndex + q.length
+        }
+    }
+}
+
+@Composable
+private fun EmptySearchTodoCard(
+    query: String,
+    onClearQuery: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 24.dp)
+            .clip(RoundedCornerShape(22.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            text = "未找到匹配「$query」的待办",
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = "已同时检索全部待办标题与子任务内容，可尝试更换关键词或切换上方筛选标签。",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Button(
+            onClick = onClearQuery,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("清除搜索词")
         }
     }
 }

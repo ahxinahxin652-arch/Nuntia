@@ -28,6 +28,7 @@ import com.ahxin.nuntia.feature.cron.editor.TaskEditorViewModel
 import com.ahxin.nuntia.feature.cron.list.HomeViewModel
 import com.ahxin.nuntia.feature.cron.reminder.OverlayPopupManager
 import com.ahxin.nuntia.feature.logs.LogsViewModel
+import com.ahxin.nuntia.feature.settings.AlarmSlotPreviewViewModel
 import com.ahxin.nuntia.feature.settings.SettingsViewModel
 import com.ahxin.nuntia.feature.todo.editor.TodoEditorViewModel
 import com.ahxin.nuntia.feature.todo.list.TodoViewModel
@@ -129,6 +130,7 @@ val viewModelModule = module {
     viewModel { TodoEditorViewModel(get(), get(), get(), get(), get()) }
     viewModel { LogsViewModel(get()) }
     viewModel { SettingsViewModel(get(), get(), get(), get()) }
+    viewModel { AlarmSlotPreviewViewModel(get(), get()) }
 }
 
 val allAppModules = listOf(coreModule, dataModule, schedulerModule, viewModelModule)
