@@ -14,6 +14,8 @@ import com.ahxin.nuntia.core.database.TaskRepository
 import com.ahxin.nuntia.core.database.VolumeKeyAction
 import com.ahxin.nuntia.core.datastore.UserPreferences
 import com.ahxin.nuntia.core.datastore.UserPreferencesRepository
+import com.ahxin.nuntia.core.scheduler.AlarmRescheduler
+import com.ahxin.nuntia.core.scheduler.AlarmSlotPlanner
 import com.ahxin.nuntia.ui.theme.AnimationLevel
 import com.ahxin.nuntia.ui.theme.ThemeMode
 import kotlinx.coroutines.Dispatchers
@@ -28,13 +30,15 @@ import kotlinx.coroutines.withContext
 data class SettingsUiState(
     val preferences: UserPreferences = UserPreferences(),
     val diagnostics: LatencyDiagnostics = LatencyDiagnostics(0, 0, 0, 0, 0),
-    val audioStats: AudioCacheStats = AudioCacheStats(0, 0L)
+    val audioStats: AudioCacheStats = AudioCacheStats(0, 0L),
+    val activeAlarmSlotCount: Int = 0,
+    val maxAlarmSlotCount: Int = AlarmSlotPlanner.DEFAULT_MAX_SLOTS
 )
 
 /**
  * 设置中心 ViewModel。
  *
- * @description 管理主题外观、动态取色、后台常驻守护服务实时启停、自定义睡眠免打扰时段（变更后自动重算闹钟）、交互偏好、孤儿音频清理及 SAF JSON 离线备份导入导出。
+ * @description 管理主题外观、动态取色、后台常驻守护服务实时启停、自定义睡眠免打扰时段（变更后自动重算闹钟）、交互偏好、闹钟槽数量概览、孤儿音频清理及 SAF JSON 离线备份导入导出。
  * @author Ahxin
  * @date 2026-11-24
  */
@@ -42,30 +46,45 @@ class SettingsViewModel(
     private val prefsRepo: UserPreferencesRepository,
     private val taskRepository: TaskRepository,
     private val logRepository: LogRepository,
-    private val audioFileManager: AudioFileManager
+    private val audioFileManager: AudioFileManager,
+    private val alarmRescheduler: AlarmRescheduler
 ) : ViewModel() {
 
     private val audioStatsFlow = MutableStateFlow(AudioCacheStats(0, 0L))
+    private val activeSlotCountFlow = MutableStateFlow(0)
 
     val uiState: StateFlow<SettingsUiState> = combine(
         prefsRepo.preferencesFlow,
         logRepository.observeSevenDayDiagnostics(),
-        audioStatsFlow
-    ) { prefs, diag, audio ->
+        audioStatsFlow,
+        activeSlotCountFlow
+    ) { prefs, diag, audio, slotCount ->
         SettingsUiState(
             preferences = prefs,
             diagnostics = diag,
-            audioStats = audio
+            audioStats = audio,
+            activeAlarmSlotCount = slotCount,
+            maxAlarmSlotCount = AlarmSlotPlanner.DEFAULT_MAX_SLOTS
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
 
     init {
         refreshAudioStats()
+        refreshAlarmSlotCount()
     }
 
     fun refreshAudioStats() {
         viewModelScope.launch {
             audioStatsFlow.value = audioFileManager.getCacheStats()
+        }
+    }
+
+    fun refreshAlarmSlotCount() {
+        viewModelScope.launch {
+            val count = withContext(Dispatchers.IO) {
+                runCatching { alarmRescheduler.inspectUpcomingSlots().size }.getOrDefault(0)
+            }
+            activeSlotCountFlow.value = count.coerceIn(0, AlarmSlotPlanner.DEFAULT_MAX_SLOTS)
         }
     }
 
@@ -96,6 +115,7 @@ class SettingsViewModel(
         viewModelScope.launch {
             prefsRepo.setDndConfig(enabled, startMinute, endMinute)
             taskRepository.recalculateAllAndReschedule()
+            refreshAlarmSlotCount()
         }
     }
 
@@ -153,6 +173,7 @@ class SettingsViewModel(
                 }
                 taskRepository.importBackupJson(raw).getOrThrow()
             }.onSuccess { count ->
+                refreshAlarmSlotCount()
                 onResult("已成功导入恢复 $count 条任务并重算闹钟")
             }.onFailure { err ->
                 onResult("导入失败：${err.message}")

@@ -2,6 +2,7 @@ package com.ahxin.nuntia.core.scheduler
 
 import com.ahxin.nuntia.core.cron.ScheduleWindowPolicy
 import com.ahxin.nuntia.core.database.CronTaskEntity
+import com.ahxin.nuntia.core.database.ReminderUiMode
 import com.ahxin.nuntia.core.database.TodoItemEntity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -250,17 +251,25 @@ class AlarmSlotPlannerTest {
         )
 
         assertEquals(4, details.size)
-        // Slot 0: 09:30 待办
+        // Slot 0: 09:30 待办（默认强闹钟 FULLSCREEN_FLASH）
         assertEquals(t0930, details[0].triggerAtMillis)
-        assertEquals(listOf(PlannedSlotSource(PlannedSlotSourceType.TODO_ITEM, "上午开会", 11L)), details[0].sources)
-        // Slot 1: 09:45 Snooze
+        assertEquals(
+            listOf(PlannedSlotSource(PlannedSlotSourceType.TODO_ITEM, "上午开会", 11L, ReminderUiMode.FULLSCREEN_FLASH)),
+            details[0].sources
+        )
+        // Slot 1: 09:45 Snooze（沿用周期任务默认轻弹窗 TRANSIENT_OVERLAY）
         assertEquals(snoozeAt, details[1].triggerAtMillis)
-        assertEquals(listOf(PlannedSlotSource(PlannedSlotSourceType.SNOOZE, "护眼提醒", 1L)), details[1].sources)
+        assertEquals(
+            listOf(PlannedSlotSource(PlannedSlotSourceType.SNOOZE, "护眼提醒", 1L, ReminderUiMode.TRANSIENT_OVERLAY)),
+            details[1].sources
+        )
         // Slot 2: 10:00 合并周期任务 + 1 秒内待办
         assertEquals(t1000, details[2].triggerAtMillis)
         assertEquals(2, details[2].sources.size)
         assertEquals(PlannedSlotSourceType.CRON_TASK, details[2].sources[0].type)
+        assertEquals(ReminderUiMode.TRANSIENT_OVERLAY, details[2].sources[0].uiMode)
         assertEquals(PlannedSlotSourceType.TODO_ITEM, details[2].sources[1].type)
+        assertEquals(ReminderUiMode.FULLSCREEN_FLASH, details[2].sources[1].uiMode)
         assertEquals("出门办证", details[2].sources[1].title)
         // Slot 3: 11:00 周期任务下一次
         assertEquals(zdt(2026, 12, 8, 11, 0), details[3].triggerAtMillis)

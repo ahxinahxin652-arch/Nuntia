@@ -4,6 +4,21 @@
 
 ---
 
+## v2.4.1（2026-12-25）· 小迭代
+### 优化（Changed）
+- **设置页「闹钟预览」更名并补充实时槽位计数（`SettingsScreen` / `SettingsViewModel`）**：
+  - 将「闹钟槽预览」精简更名为「闹钟预览」，右侧对齐「权限与指引」设计呈现实时槽位占比（如 `3/4`），随页面恢复、免打扰变更与备份导入自动刷新。
+- **闹钟预览页新增方案 A 原地聚光灯展开交互、纯图标提醒标识与全横屏适配（`AlarmSlotPreviewScreen` / `AlarmSlotPreviewViewModel` / `AlarmSlotPlanner`）**：
+  - 点击任意槽位卡片或横轴圆点可原地弹性展开聚光灯视图（选中节点放大高亮、45° 折线切换主色、其余槽位轻柔退隐），完整查看同秒合并的全部周期任务/待办/稍后提醒明细，且统一采用「来源标签 + 提醒形态图标 + 标题」纯图标表达，零冗余文字；点击空白或按返回键平滑复原；
+  - 重构 `BoxWithConstraints` 响应式布局，依据实际可用宽高动态计算时间轴、卡片尺寸、底部按钮条与聚光灯展开位置，彻底解决横屏模式卡片裁切与挤压问题。
+
+### 修复（Fixed）
+- **彻底修复闹钟预览页点击「重排闹钟」时应用闪退的问题（`AlarmSlotPreviewScreen` / `AlarmSlotPreviewViewModel`）**：
+  - 根因定位为 `viewModelScope`（不含 Compose `MonotonicFrameClock`）内执行了传入的 `Animatable.animateTo` 收回回调，触发 `IllegalStateException`；
+  - 将收回动画严格收敛至 Compose 的 `rememberCoroutineScope()` 执行，完成后再触发纯数据层 `viewModel.rescheduleAlarms()`（附 `try / finally` 兜底复位加载态），重排过程零崩溃且动画流畅衔接。
+
+---
+
 ## v2.4.0（2026-12-25）· 中迭代
 ### 新增（Added）
 - **待办 Tab 极简等高叠层搜索功能（方案 A，`TodoScreen` / `TodoViewModel`）**：

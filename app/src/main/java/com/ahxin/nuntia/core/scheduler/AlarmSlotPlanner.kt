@@ -3,6 +3,7 @@ package com.ahxin.nuntia.core.scheduler
 import com.ahxin.nuntia.core.cron.CronTriggerCalculator
 import com.ahxin.nuntia.core.cron.ScheduleWindowPolicy
 import com.ahxin.nuntia.core.database.CronTaskEntity
+import com.ahxin.nuntia.core.database.ReminderUiMode
 import com.ahxin.nuntia.core.database.TodoItemEntity
 import java.time.ZoneId
 import java.util.PriorityQueue
@@ -22,7 +23,8 @@ enum class PlannedSlotSourceType {
 data class PlannedSlotSource(
     val type: PlannedSlotSourceType,
     val title: String,
-    val sourceId: Long
+    val sourceId: Long,
+    val uiMode: ReminderUiMode = ReminderUiMode.NONE
 )
 
 /**
@@ -157,7 +159,8 @@ object AlarmSlotPlanner {
                         source = PlannedSlotSource(
                             type = PlannedSlotSourceType.CRON_TASK,
                             title = task.title,
-                            sourceId = task.id
+                            sourceId = task.id,
+                            uiMode = task.uiMode
                         ),
                         isOneShot = false
                     )
@@ -171,7 +174,8 @@ object AlarmSlotPlanner {
                         source = PlannedSlotSource(
                             type = PlannedSlotSourceType.SNOOZE,
                             title = task.title,
-                            sourceId = task.id
+                            sourceId = task.id,
+                            uiMode = task.uiMode
                         ),
                         isOneShot = true
                     )
@@ -187,7 +191,8 @@ object AlarmSlotPlanner {
                     source = PlannedSlotSource(
                         type = PlannedSlotSourceType.TODO_ITEM,
                         title = todo.title,
-                        sourceId = todo.id
+                        sourceId = todo.id,
+                        uiMode = todo.uiMode
                     ),
                     isOneShot = true
                 )
@@ -239,7 +244,8 @@ object AlarmSlotPlanner {
                             source = PlannedSlotSource(
                                 type = PlannedSlotSourceType.CRON_TASK,
                                 title = cronTask.title,
-                                sourceId = cronTask.id
+                                sourceId = cronTask.id,
+                                uiMode = cronTask.uiMode
                             ),
                             isOneShot = false
                         )

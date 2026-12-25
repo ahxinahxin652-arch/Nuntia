@@ -112,6 +112,7 @@ fun SettingsScreen(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         permRefreshTick++
         viewModel.refreshAudioStats()
+        viewModel.refreshAlarmSlotCount()
     }
     val permStatus = remember(permRefreshTick, prefs.autoStartVerified, prefs.backgroundPopupVerified) {
         PermissionChecker.check(
@@ -190,7 +191,13 @@ fun SettingsScreen(
                 )
                 SettingsRowItem(
                     icon = Icons.Rounded.Alarm,
-                    title = "闹钟槽预览",
+                    title = "闹钟预览",
+                    value = "${state.activeAlarmSlotCount}/${state.maxAlarmSlotCount}",
+                    valueColor = if (state.activeAlarmSlotCount > 0) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                     onClick = onOpenAlarmSlots
                 )
                 SettingsRowItem(

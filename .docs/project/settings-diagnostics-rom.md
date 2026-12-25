@@ -13,9 +13,9 @@
 - **偏好与备份**：
   - `core/datastore/UserPreferences.kt` & `UserPreferencesRepository.kt`（`preferencesDataStore("user_preferences")`）
   - `core/common/backup/BackupManager.kt` & `BackupModels.kt`（`NuntiaBackupPayload`，`schemaVersion = 2`）
-- **权限体检、闹钟槽预览与 ROM 策略**：
-  - `feature/settings/SettingsScreen.kt` → `SettingsViewModel.kt`（`SettingsUiState`）
-  - `feature/settings/AlarmSlotPreviewScreen.kt` → `AlarmSlotPreviewViewModel.kt`（极简中心横轴时间线可视化预览 0~4 个闹钟槽，交替延申 45° 折线卡片展示闹钟时间与任务/待办来源，底部「重排闹钟」调用 `AlarmRescheduler.forceRescheduleAndInspectSlots()` 并执行三段式编排动画）
+- **权限体检、闹钟预览与 ROM 策略**：
+  - `feature/settings/SettingsScreen.kt` → `SettingsViewModel.kt`（`SettingsUiState`，含「闹钟预览 `N/4`」实时槽位计数）
+  - `feature/settings/AlarmSlotPreviewScreen.kt` → `AlarmSlotPreviewViewModel.kt`（极简中心横轴时间线可视化预览 0~4 个闹钟槽，全面适配竖屏与横屏紧凑布局；点击卡片或横轴圆点触发方案 A 原地聚光灯弹性展开，呈现同秒合并全部任务/待办及纯图标提醒形态；底部「重排闹钟」在 Compose 作用域执行收回动画后再调用 `AlarmRescheduler.forceRescheduleAndInspectSlots()` 驱动三段式编排动画）
   - `feature/settings/PermissionHealthScreen.kt` → `PermissionChecker.kt`（`PermissionHealthStatus`、`BackgroundPopupStatus`、`AutoStartStatus`）
   - `core/rom/RomType.kt`、`RomDetector.kt`、`RomCompatStrategy.kt`、`RomStrategies.kt`（`RomStrategyProvider`）
 - **日志与诊断**：

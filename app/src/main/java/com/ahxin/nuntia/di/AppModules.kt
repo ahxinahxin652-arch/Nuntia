@@ -129,7 +129,7 @@ val viewModelModule = module {
     viewModel { TodoViewModel(get(), get(), get()) }
     viewModel { TodoEditorViewModel(get(), get(), get(), get(), get()) }
     viewModel { LogsViewModel(get()) }
-    viewModel { SettingsViewModel(get(), get(), get(), get()) }
+    viewModel { SettingsViewModel(get(), get(), get(), get(), get()) }
     viewModel { AlarmSlotPreviewViewModel(get(), get()) }
 }
 
