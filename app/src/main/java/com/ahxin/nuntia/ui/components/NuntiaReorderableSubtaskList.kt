@@ -159,6 +159,8 @@ fun <T> NuntiaReorderableSubtaskList(
     itemShape: Shape = RoundedCornerShape(13.dp),
     enabled: Boolean = true,
     longPressThresholdMs: Long = 260L,
+    onDragActiveChange: ((Boolean) -> Unit)? = null,
+    onDragMoveStart: (() -> Unit)? = null,
     onLongPressReleaseWithoutDrag: ((item: T) -> Unit)? = null,
     itemContent: @Composable (item: T, isDragging: Boolean) -> Unit
 ) {
@@ -193,6 +195,8 @@ fun <T> NuntiaReorderableSubtaskList(
     val latestDisplayItems by rememberUpdatedState(displayItems)
     val latestItemKey by rememberUpdatedState(itemKey)
     val latestOnReorder by rememberUpdatedState(onReorder)
+    val latestOnDragActiveChange by rememberUpdatedState(onDragActiveChange)
+    val latestOnDragMoveStart by rememberUpdatedState(onDragMoveStart)
     val latestOnLongPressNoDrag by rememberUpdatedState(onLongPressReleaseWithoutDrag)
     val latestInputController by rememberUpdatedState(inputController)
 
@@ -228,12 +232,14 @@ fun <T> NuntiaReorderableSubtaskList(
                         if (!canDragNow && !hasLongPressTap) return@awaitEachGesture
 
                         parentGuard?.childPointerActive = true
+                        var notifiedDragActive = false
                         try {
                             val defaultRowPx = with(density) { 46.dp.toPx() }
-                            val heightsSnapshot = currentList.map { item ->
+                            fun currentHeightsSnapshot(): List<Float> = currentList.map { item ->
                                 measuredHeightsByKey[latestItemKey(item)] ?: defaultRowPx
                             }
-                            val hitIdx = hitTestRowIndex(down.position.y, heightsSnapshot, spacingPx)
+                            val initialHeights = currentHeightsSnapshot()
+                            val hitIdx = hitTestRowIndex(down.position.y, initialHeights, spacingPx)
                                 ?: return@awaitEachGesture
                             val hitKey = latestItemKey(currentList[hitIdx])
 
@@ -270,19 +276,13 @@ fun <T> NuntiaReorderableSubtaskList(
 
                             latestInputController?.dismissKeyboard()
                             view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                            if (canDragNow) {
+                                notifiedDragActive = true
+                                latestOnDragActiveChange?.invoke(true)
+                            }
                             draggingIndex = hitIdx
                             targetIndex = hitIdx
                             dragDeltaY = 0f
-
-                            var startTop = 0f
-                            var totalHeight = 0f
-                            for (i in heightsSnapshot.indices) {
-                                if (i == hitIdx) startTop = totalHeight
-                                totalHeight += heightsSnapshot[i] + if (i < heightsSnapshot.lastIndex) spacingPx else 0f
-                            }
-                            val draggedHeight = heightsSnapshot[hitIdx]
-                            val minDeltaY = -startTop - spacingPx * 0.5f
-                            val maxDeltaY = (totalHeight - startTop - draggedHeight) + spacingPx * 0.5f
 
                             var currentTarget = hitIdx
                             var movedBeyondDragThreshold = false
@@ -299,16 +299,29 @@ fun <T> NuntiaReorderableSubtaskList(
 
                                 if (!canDragNow) continue
 
+                                // 实时读取行高：当已展开卡片在起拖瞬间收起为 68dp 时，边界与中线立即对齐最新折叠高度
+                                val liveHeights = currentHeightsSnapshot()
+                                var startTop = 0f
+                                var totalHeight = 0f
+                                for (i in liveHeights.indices) {
+                                    if (i == hitIdx) startTop = totalHeight
+                                    totalHeight += liveHeights[i] + if (i < liveHeights.lastIndex) spacingPx else 0f
+                                }
+                                val draggedHeight = liveHeights[hitIdx]
+                                val minDeltaY = -startTop - spacingPx * 0.5f
+                                val maxDeltaY = (totalHeight - startTop - draggedHeight) + spacingPx * 0.5f
+
                                 val nextRawDelta = (dragDeltaY + dy).coerceIn(minDeltaY, maxDeltaY)
                                 if (!movedBeyondDragThreshold && kotlin.math.abs(nextRawDelta) > touchSlop * 0.65f) {
                                     movedBeyondDragThreshold = true
+                                    latestOnDragMoveStart?.invoke()
                                 }
                                 dragDeltaY = nextRawDelta
 
                                 val nextTarget = computeDragTargetIndex(
                                     startIndex = hitIdx,
                                     dragOffsetY = dragDeltaY,
-                                    itemHeightsPx = heightsSnapshot,
+                                    itemHeightsPx = liveHeights,
                                     spacingPx = spacingPx
                                 )
                                 if (nextTarget != currentTarget) {
@@ -331,15 +344,18 @@ fun <T> NuntiaReorderableSubtaskList(
                                 dragDeltaY = 0f
                                 latestOnReorder(finalFrom, finalTo)
                             } else {
-                                draggingIndex = null
-                                targetIndex = null
-                                dragDeltaY = 0f
                                 if (!movedBeyondDragThreshold && hitItem != null) {
                                     latestOnLongPressNoDrag?.invoke(hitItem)
                                 }
+                                draggingIndex = null
+                                targetIndex = null
+                                dragDeltaY = 0f
                             }
                         } finally {
                             pressingKey = null
+                            if (notifiedDragActive) {
+                                latestOnDragActiveChange?.invoke(false)
+                            }
                             parentGuard?.childPointerActive = false
                         }
                     }

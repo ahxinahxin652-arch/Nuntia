@@ -131,6 +131,7 @@ data class TodoListUiState(
     val isCompletedSectionExpanded: Boolean = false,
     val isSelectionMode: Boolean = false,
     val selectedTodoIds: Set<Long> = emptySet(),
+    val isDraggingTodo: Boolean = false,
     val totalUncompletedCount: Int = 0,
     val overdueCount: Int = 0,
     val todayCount: Int = 0,
@@ -148,7 +149,8 @@ private data class LocalViewSelectionState(
     val expandedTodoIds: Set<Long> = emptySet(),
     val completedExpanded: Boolean = false,
     val isSelectionMode: Boolean = false,
-    val selectedTodoIds: Set<Long> = emptySet()
+    val selectedTodoIds: Set<Long> = emptySet(),
+    val isDraggingTodo: Boolean = false
 )
 
 /**
@@ -254,6 +256,7 @@ class TodoViewModel(
             isCompletedSectionExpanded = sel.completedExpanded,
             isSelectionMode = sel.isSelectionMode && visibleIds.isNotEmpty(),
             selectedTodoIds = activeSelectedIds,
+            isDraggingTodo = sel.isDraggingTodo,
             totalUncompletedCount = allUncompleted.size,
             overdueCount = overdueCount,
             todayCount = todayCount,
@@ -272,6 +275,7 @@ class TodoViewModel(
 
     fun toggleExpanded(todoId: Long) {
         selectionState.update { current ->
+            if (current.isDraggingTodo || current.isSelectionMode) return@update current
             val next = if (todoId in current.expandedTodoIds) {
                 current.expandedTodoIds - todoId
             } else {
@@ -281,14 +285,38 @@ class TodoViewModel(
         }
     }
 
+    /**
+     * 更新待办组拖拽激活状态：起拖瞬间立即禁止任何待办条展开，收尾自动解锁。
+     */
+    fun setDraggingTodo(dragging: Boolean) {
+        selectionState.update { current ->
+            if (current.isDraggingTodo == dragging) current
+            else current.copy(isDraggingTodo = dragging)
+        }
+    }
+
+    /**
+     * 拖拽排序真正开始移动时永久清空全部展开记录，结束拖拽后绝不恢复此前展开的待办条。
+     */
+    fun collapseAllExpandedTodos() {
+        selectionState.update { current ->
+            if (current.expandedTodoIds.isEmpty()) current
+            else current.copy(expandedTodoIds = emptySet())
+        }
+    }
+
     fun toggleCompletedSection() {
-        selectionState.update { it.copy(completedExpanded = !it.completedExpanded) }
+        selectionState.update { current ->
+            if (current.isDraggingTodo) current
+            else current.copy(completedExpanded = !current.completedExpanded)
+        }
     }
 
     fun enterSelectionMode(initialTodoId: Long) {
         selectionState.update { current ->
             current.copy(
                 isSelectionMode = true,
+                isDraggingTodo = false,
                 selectedTodoIds = current.selectedTodoIds + initialTodoId
             )
         }
@@ -303,6 +331,7 @@ class TodoViewModel(
             }
             current.copy(
                 isSelectionMode = next.isNotEmpty(),
+                isDraggingTodo = false,
                 selectedTodoIds = next
             )
         }

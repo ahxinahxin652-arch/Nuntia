@@ -155,7 +155,10 @@ fun TodoScreen(
     }
 
     DisposableEffect(Unit) {
-        onDispose { onSelectionModeChange(false) }
+        onDispose {
+            viewModel.setDraggingTodo(false)
+            onSelectionModeChange(false)
+        }
     }
 
     LaunchedEffect(viewModel) {
@@ -273,6 +276,8 @@ fun TodoScreen(
                                 spacing = 8.dp,
                                 itemShape = RoundedCornerShape(20.dp),
                                 enabled = uiState.pinnedItems.size > 1,
+                                onDragActiveChange = viewModel::setDraggingTodo,
+                                onDragMoveStart = viewModel::collapseAllExpandedTodos,
                                 onLongPressReleaseWithoutDrag = { item ->
                                     if (!uiState.isSelectionMode) {
                                         viewModel.enterSelectionMode(item.entity.id)
@@ -283,11 +288,13 @@ fun TodoScreen(
                             ) { item, isDragging ->
                                 TodoAccordionCard(
                                     item = item,
-                                    isExpanded = !uiState.isSelectionMode && item.entity.id in uiState.expandedTodoIds,
+                                    isExpanded = !uiState.isSelectionMode && !uiState.isDraggingTodo && item.entity.id in uiState.expandedTodoIds,
                                     isSelectionMode = uiState.isSelectionMode,
                                     isSelected = item.entity.id in uiState.selectedTodoIds,
                                     isDragging = isDragging,
+                                    isDraggingAnyTodo = uiState.isDraggingTodo,
                                     onCardClick = {
+                                        if (uiState.isDraggingTodo) return@TodoAccordionCard
                                         if (uiState.isSelectionMode) {
                                             viewModel.toggleSelection(item.entity.id)
                                         } else if (item.subtasks.isNotEmpty()) {
@@ -297,6 +304,7 @@ fun TodoScreen(
                                         }
                                     },
                                     onToggleExpand = {
+                                        if (uiState.isDraggingTodo) return@TodoAccordionCard
                                         if (uiState.isSelectionMode) {
                                             viewModel.toggleSelection(item.entity.id)
                                         } else {
@@ -304,6 +312,7 @@ fun TodoScreen(
                                         }
                                     },
                                     onToggleParent = {
+                                        if (uiState.isDraggingTodo) return@TodoAccordionCard
                                         if (uiState.isSelectionMode) {
                                             viewModel.toggleSelection(item.entity.id)
                                         } else if (SystemClock.uptimeMillis() - lastSelectionExitUptimeMs >= 450L) {
@@ -313,7 +322,9 @@ fun TodoScreen(
                                     onToggleSubtask = { subId -> viewModel.toggleSubtask(item.entity.id, subId) },
                                     onReorderSubtasks = { from, to -> viewModel.reorderSubtasks(item.entity.id, from, to) },
                                     onEditClick = { onEditTodo(item.entity.id) },
-                                    onMoreClick = { actionItem = item }
+                                    onMoreClick = {
+                                        if (!uiState.isDraggingTodo) actionItem = item
+                                    }
                                 )
                             }
                         }
@@ -338,6 +349,8 @@ fun TodoScreen(
                                 spacing = 8.dp,
                                 itemShape = RoundedCornerShape(20.dp),
                                 enabled = uiState.pendingItems.size > 1,
+                                onDragActiveChange = viewModel::setDraggingTodo,
+                                onDragMoveStart = viewModel::collapseAllExpandedTodos,
                                 onLongPressReleaseWithoutDrag = { item ->
                                     if (!uiState.isSelectionMode) {
                                         viewModel.enterSelectionMode(item.entity.id)
@@ -348,11 +361,13 @@ fun TodoScreen(
                             ) { item, isDragging ->
                                 TodoAccordionCard(
                                     item = item,
-                                    isExpanded = !uiState.isSelectionMode && item.entity.id in uiState.expandedTodoIds,
+                                    isExpanded = !uiState.isSelectionMode && !uiState.isDraggingTodo && item.entity.id in uiState.expandedTodoIds,
                                     isSelectionMode = uiState.isSelectionMode,
                                     isSelected = item.entity.id in uiState.selectedTodoIds,
                                     isDragging = isDragging,
+                                    isDraggingAnyTodo = uiState.isDraggingTodo,
                                     onCardClick = {
+                                        if (uiState.isDraggingTodo) return@TodoAccordionCard
                                         if (uiState.isSelectionMode) {
                                             viewModel.toggleSelection(item.entity.id)
                                         } else if (item.subtasks.isNotEmpty()) {
@@ -362,6 +377,7 @@ fun TodoScreen(
                                         }
                                     },
                                     onToggleExpand = {
+                                        if (uiState.isDraggingTodo) return@TodoAccordionCard
                                         if (uiState.isSelectionMode) {
                                             viewModel.toggleSelection(item.entity.id)
                                         } else {
@@ -369,6 +385,7 @@ fun TodoScreen(
                                         }
                                     },
                                     onToggleParent = {
+                                        if (uiState.isDraggingTodo) return@TodoAccordionCard
                                         if (uiState.isSelectionMode) {
                                             viewModel.toggleSelection(item.entity.id)
                                         } else if (SystemClock.uptimeMillis() - lastSelectionExitUptimeMs >= 450L) {
@@ -378,7 +395,9 @@ fun TodoScreen(
                                     onToggleSubtask = { subId -> viewModel.toggleSubtask(item.entity.id, subId) },
                                     onReorderSubtasks = { from, to -> viewModel.reorderSubtasks(item.entity.id, from, to) },
                                     onEditClick = { onEditTodo(item.entity.id) },
-                                    onMoreClick = { actionItem = item }
+                                    onMoreClick = {
+                                        if (!uiState.isDraggingTodo) actionItem = item
+                                    }
                                 )
                             }
                         }
@@ -392,9 +411,11 @@ fun TodoScreen(
                                 expandedTodoIds = uiState.expandedTodoIds,
                                 isSelectionMode = uiState.isSelectionMode,
                                 selectedTodoIds = uiState.selectedTodoIds,
+                                isDraggingAnyTodo = uiState.isDraggingTodo,
                                 topSpacing = if (hasAnyUncompleted) 12.dp else 4.dp,
                                 onToggleSection = viewModel::toggleCompletedSection,
                                 onCardClick = { item ->
+                                    if (uiState.isDraggingTodo) return@CompletedTodoArchiveCard
                                     if (uiState.isSelectionMode) {
                                         viewModel.toggleSelection(item.entity.id)
                                     } else if (item.subtasks.isNotEmpty()) {
@@ -404,6 +425,7 @@ fun TodoScreen(
                                     }
                                 },
                                 onLongPressItem = { item ->
+                                    if (uiState.isDraggingTodo) return@CompletedTodoArchiveCard
                                     if (!uiState.isSelectionMode) {
                                         viewModel.enterSelectionMode(item.entity.id)
                                     } else {
@@ -411,6 +433,7 @@ fun TodoScreen(
                                     }
                                 },
                                 onToggleExpand = { id ->
+                                    if (uiState.isDraggingTodo) return@CompletedTodoArchiveCard
                                     if (uiState.isSelectionMode) {
                                         viewModel.toggleSelection(id)
                                     } else {
@@ -418,6 +441,7 @@ fun TodoScreen(
                                     }
                                 },
                                 onToggleParent = { entity ->
+                                    if (uiState.isDraggingTodo) return@CompletedTodoArchiveCard
                                     if (uiState.isSelectionMode) {
                                         viewModel.toggleSelection(entity.id)
                                     } else if (SystemClock.uptimeMillis() - lastSelectionExitUptimeMs >= 450L) {
@@ -427,7 +451,9 @@ fun TodoScreen(
                                 onToggleSubtask = viewModel::toggleSubtask,
                                 onReorderSubtasks = viewModel::reorderSubtasks,
                                 onEditClick = onEditTodo,
-                                onMoreClick = { actionItem = it }
+                                onMoreClick = {
+                                    if (!uiState.isDraggingTodo) actionItem = it
+                                }
                             )
                         }
                     }
@@ -687,6 +713,7 @@ private fun CompletedTodoArchiveCard(
     expandedTodoIds: Set<Long>,
     isSelectionMode: Boolean,
     selectedTodoIds: Set<Long>,
+    isDraggingAnyTodo: Boolean,
     topSpacing: Dp,
     onToggleSection: () -> Unit,
     onCardClick: (TodoCardUiModel) -> Unit,
@@ -839,10 +866,11 @@ private fun CompletedTodoArchiveCard(
                         ) {
                             TodoCardBodyContent(
                                 item = item,
-                                isExpanded = !isSelectionMode && item.entity.id in expandedTodoIds,
+                                isExpanded = !isSelectionMode && !isDraggingAnyTodo && item.entity.id in expandedTodoIds,
                                 isArchivedRow = true,
                                 isSelectionMode = isSelectionMode,
                                 isSelected = rowSelected,
+                                isDraggingAnyTodo = isDraggingAnyTodo,
                                 onCardClick = { onCardClick(item) },
                                 onCardLongPress = { onLongPressItem(item) },
                                 onToggleExpand = { onToggleExpand(item.entity.id) },
@@ -870,6 +898,7 @@ private fun TodoAccordionCard(
     isSelectionMode: Boolean,
     isSelected: Boolean,
     isDragging: Boolean,
+    isDraggingAnyTodo: Boolean,
     onCardClick: () -> Unit,
     onToggleExpand: () -> Unit,
     onToggleParent: () -> Unit,
@@ -925,6 +954,7 @@ private fun TodoAccordionCard(
             isArchivedRow = false,
             isSelectionMode = isSelectionMode,
             isSelected = isSelected,
+            isDraggingAnyTodo = isDraggingAnyTodo,
             onCardClick = onCardClick,
             onCardLongPress = null,
             onToggleExpand = onToggleExpand,
@@ -945,6 +975,7 @@ private fun TodoCardBodyContent(
     isArchivedRow: Boolean,
     isSelectionMode: Boolean,
     isSelected: Boolean,
+    isDraggingAnyTodo: Boolean,
     onCardClick: () -> Unit,
     onCardLongPress: (() -> Unit)?,
     onToggleExpand: () -> Unit,
@@ -967,8 +998,8 @@ private fun TodoCardBodyContent(
     )
 
     val rowClickModifier = when {
-        // 多选模式下禁止整卡点击，仅右侧 1/3 专属热区响应勾选切换，防止浏览或轻触左侧标题时误选
-        isSelectionMode -> Modifier
+        // 拖拽排序期间或多选模式下禁止整卡点击，彻底杜绝拖拽期展开或误触导致高度跳动
+        isDraggingAnyTodo || isSelectionMode -> Modifier
         onCardLongPress != null -> Modifier.combinedClickable(
             onClick = onCardClick,
             onLongClick = {
@@ -1022,7 +1053,7 @@ private fun TodoCardBodyContent(
                             modifier = Modifier
                                 .size(42.dp)
                                 .clip(CircleShape)
-                                .clickable(enabled = !isSelectionMode, onClick = onToggleParent),
+                                .clickable(enabled = !isSelectionMode && !isDraggingAnyTodo, onClick = onToggleParent),
                             contentAlignment = Alignment.Center
                         ) {
                             TodoRoundCheckbox(
@@ -1115,7 +1146,10 @@ private fun TodoCardBodyContent(
                         modifier = Modifier
                             .clip(RoundedCornerShape(12.dp))
                             .background(pillBg)
-                            .then(if (!isSelectionMode) Modifier.clickable(onClick = onToggleExpand) else Modifier)
+                            .then(
+                                if (!isSelectionMode && !isDraggingAnyTodo) Modifier.clickable(onClick = onToggleExpand)
+                                else Modifier
+                            )
                             .padding(horizontal = 9.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(2.dp)
@@ -1156,6 +1190,7 @@ private fun TodoCardBodyContent(
                     } else {
                         IconButton(
                             onClick = onMoreClick,
+                            enabled = !isDraggingAnyTodo,
                             modifier = Modifier.size(34.dp)
                         ) {
                             Icon(
@@ -1195,7 +1230,7 @@ private fun TodoCardBodyContent(
                 animationSpec = tween(durationMillis = fadeMs, easing = FastOutSlowInEasing)
             )
         }
-        val exitAnim = if (motion.level == AnimationLevel.NONE) {
+        val exitAnim = if (motion.level == AnimationLevel.NONE || isDraggingAnyTodo) {
             ExitTransition.None
         } else {
             shrinkVertically(
