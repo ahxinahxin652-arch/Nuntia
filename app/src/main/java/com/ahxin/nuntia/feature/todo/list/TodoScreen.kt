@@ -1,19 +1,20 @@
 package com.ahxin.nuntia.feature.todo.list
 
+import android.os.SystemClock
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -28,7 +29,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -63,11 +63,12 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -77,6 +78,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
@@ -130,12 +132,24 @@ fun TodoScreen(
     val motion = LocalNuntiaMotion.current
 
     var actionItem by remember { mutableStateOf<TodoCardUiModel?>(null) }
+    // 冻结最后一次非零已选数量，杜绝退出多选淡出过渡帧闪跳成「已选 0 项」
+    var frozenSelectionCount by remember { mutableIntStateOf(1) }
+    var wasInSelectionMode by remember { mutableStateOf(false) }
+    var lastSelectionExitUptimeMs by remember { mutableLongStateOf(0L) }
+
+    if (uiState.selectedTodoIds.isNotEmpty()) {
+        frozenSelectionCount = uiState.selectedTodoIds.size
+    }
 
     BackHandler(enabled = uiState.isSelectionMode) {
         viewModel.clearSelection()
     }
 
     LaunchedEffect(uiState.isSelectionMode) {
+        if (wasInSelectionMode && !uiState.isSelectionMode) {
+            lastSelectionExitUptimeMs = SystemClock.uptimeMillis()
+        }
+        wasInSelectionMode = uiState.isSelectionMode
         onSelectionModeChange(uiState.isSelectionMode)
     }
 
@@ -175,29 +189,30 @@ fun TodoScreen(
         },
         topBar = {
             val fadeMs = if (motion.level == AnimationLevel.NONE) 0 else motion.screenFadeMs
-            AnimatedContent(
-                targetState = uiState.isSelectionMode,
-                transitionSpec = {
-                    fadeIn(tween(fadeMs, easing = FastOutSlowInEasing)) togetherWith
-                        fadeOut(tween((fadeMs * 0.75f).toInt().coerceAtLeast(0), easing = FastOutSlowInEasing))
-                },
-                label = "todoTopBarMode"
-            ) { selectionActive ->
-                if (selectionActive) {
+            val selectionBarProgress by animateFloatAsState(
+                targetValue = if (uiState.isSelectionMode) 1f else 0f,
+                animationSpec = tween(durationMillis = fadeMs, easing = FastOutSlowInEasing),
+                label = "todoSelectionBarProgress"
+            )
+            // 以 NuntiaTabTopBar 为唯一高度锚点，多选顶栏 matchParentSize 叠层交叉淡入淡出，彻底消除切换时列表上下跳动
+            Box(modifier = Modifier.fillMaxWidth()) {
+                NuntiaTabTopBar(
+                    title = "待办",
+                    subtitle = topBarSubtitle,
+                    isScrolled = listState.canScrollBackward,
+                    modifier = Modifier.graphicsLayer { alpha = 1f - selectionBarProgress }
+                )
+                if (uiState.isSelectionMode || selectionBarProgress > 0.01f) {
                     TodoSelectionTopBar(
-                        selectedCount = uiState.selectedTodoIds.size,
-                        allSelected = uiState.totalSelectableCount > 0 &&
-                            uiState.selectedTodoIds.size >= uiState.totalSelectableCount,
+                        selectedCount = frozenSelectionCount,
+                        actionsEnabled = uiState.isSelectionMode,
+                        canDelete = uiState.isSelectionMode && uiState.selectedTodoIds.isNotEmpty(),
                         isScrolled = listState.canScrollBackward,
                         onClose = viewModel::clearSelection,
-                        onToggleSelectAll = viewModel::toggleSelectAllVisible,
-                        onDeleteSelected = viewModel::deleteSelectedTodos
-                    )
-                } else {
-                    NuntiaTabTopBar(
-                        title = "待办",
-                        subtitle = topBarSubtitle,
-                        isScrolled = listState.canScrollBackward
+                        onDeleteSelected = viewModel::deleteSelectedTodos,
+                        modifier = Modifier
+                            .matchParentSize()
+                            .graphicsLayer { alpha = selectionBarProgress }
                     )
                 }
             }
@@ -290,7 +305,7 @@ fun TodoScreen(
                                     onToggleParent = {
                                         if (uiState.isSelectionMode) {
                                             viewModel.toggleSelection(item.entity.id)
-                                        } else {
+                                        } else if (SystemClock.uptimeMillis() - lastSelectionExitUptimeMs >= 450L) {
                                             viewModel.toggleTodoCompleted(item.entity)
                                         }
                                     },
@@ -355,7 +370,7 @@ fun TodoScreen(
                                     onToggleParent = {
                                         if (uiState.isSelectionMode) {
                                             viewModel.toggleSelection(item.entity.id)
-                                        } else {
+                                        } else if (SystemClock.uptimeMillis() - lastSelectionExitUptimeMs >= 450L) {
                                             viewModel.toggleTodoCompleted(item.entity)
                                         }
                                     },
@@ -404,7 +419,7 @@ fun TodoScreen(
                                 onToggleParent = { entity ->
                                     if (uiState.isSelectionMode) {
                                         viewModel.toggleSelection(entity.id)
-                                    } else {
+                                    } else if (SystemClock.uptimeMillis() - lastSelectionExitUptimeMs >= 450L) {
                                         viewModel.toggleTodoCompleted(entity)
                                     }
                                 },
@@ -480,17 +495,18 @@ fun TodoScreen(
 }
 
 /**
- * 待办批量多选上下文顶栏（Google Keep 风格）：
- * 左侧「× + 已选 N 项」，右侧「全选/全不选 + 删除胶囊」，多选态下仍可直接长按置顶/待完成卡片拖拽排序。
+ * 极简待办批量多选顶栏（与 NuntiaTabTopBar 等高重合）：
+ * 仅保留左侧「× + 已选 N 项」与右侧垃圾箱图标（去除副标题、去除高风险全选、去除删除文字），退场期冻结计数快照绝不闪跳。
  */
 @Composable
 private fun TodoSelectionTopBar(
     selectedCount: Int,
-    allSelected: Boolean,
+    actionsEnabled: Boolean,
+    canDelete: Boolean,
     isScrolled: Boolean,
     onClose: () -> Unit,
-    onToggleSelectAll: () -> Unit,
-    onDeleteSelected: () -> Unit
+    onDeleteSelected: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val motion = LocalNuntiaMotion.current
     val dividerAlpha by animateFloatAsState(
@@ -499,81 +515,55 @@ private fun TodoSelectionTopBar(
         label = "selectionTopBarDivider"
     )
 
-    Column(
-        modifier = Modifier
+    Box(
+        modifier = modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.background)
     ) {
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .defaultMinSize(minHeight = 56.dp)
-                .padding(start = 6.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
+                .fillMaxSize()
+                .padding(start = 4.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onClose) {
+            IconButton(
+                onClick = onClose,
+                enabled = actionsEnabled
+            ) {
                 Icon(
                     imageVector = Icons.Rounded.Close,
                     contentDescription = "退出多选",
                     tint = MaterialTheme.colorScheme.onBackground
                 )
             }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "已选 $selectedCount 项",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = 1
-                )
-                Text(
-                    text = "点选批量删除 · 长按可继续拖拽排序",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            TextButton(onClick = onToggleSelectAll) {
-                Text(
-                    text = if (allSelected) "全不选" else "全选",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Medium
-                )
-            }
             Spacer(modifier = Modifier.width(4.dp))
-            val canDelete = selectedCount > 0
-            Surface(
+            Text(
+                text = "已选 $selectedCount 项",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                modifier = Modifier.weight(1f)
+            )
+            IconButton(
                 onClick = onDeleteSelected,
-                enabled = canDelete,
-                shape = RoundedCornerShape(17.dp),
-                color = if (canDelete) StatusError else MaterialTheme.colorScheme.surfaceVariant
+                enabled = canDelete
             ) {
-                Row(
-                    modifier = Modifier
-                        .height(34.dp)
-                        .padding(horizontal = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.DeleteOutline,
-                        contentDescription = null,
-                        tint = if (canDelete) Color.White else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Text(
-                        text = "删除",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (canDelete) Color.White else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Rounded.DeleteOutline,
+                    contentDescription = "删除所选待办",
+                    tint = if (canDelete) {
+                        StatusError
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                    }
+                )
             }
         }
         HorizontalDivider(
             thickness = 0.5.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = dividerAlpha)
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = dividerAlpha),
+            modifier = Modifier.align(Alignment.BottomCenter)
         )
     }
 }
@@ -887,23 +877,44 @@ private fun TodoAccordionCard(
     onEditClick: () -> Unit,
     onMoreClick: () -> Unit
 ) {
-    val cardColor = when {
-        isSelected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-        else -> MaterialTheme.colorScheme.surface
+    val motion = LocalNuntiaMotion.current
+    val colorAnimMs = if (motion.level == AnimationLevel.NONE) 0 else motion.screenFadeMs
+    val targetCardColor = if (isSelected) {
+        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+    } else {
+        MaterialTheme.colorScheme.surface
     }
-    val cardBorder = when {
-        isDragging -> null // 拖拽期由外层 NuntiaReorderableSubtaskList 统一渲染主色描边与投影
-        isSelected -> BorderStroke(1.4.dp, MaterialTheme.colorScheme.primary)
-        item.urgency == TodoCardUrgency.OVERDUE -> BorderStroke(1.1.dp, StatusError.copy(alpha = 0.48f))
-        item.urgency == TodoCardUrgency.TODAY -> BorderStroke(1.1.dp, StatusWarning.copy(alpha = 0.58f))
-        item.urgency == TodoCardUrgency.FUTURE -> BorderStroke(1.1.dp, StatusSkyBlue.copy(alpha = 0.52f))
-        item.urgency == TodoCardUrgency.NONE -> BorderStroke(0.8.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f))
-        else -> null
+    val animatedCardColor by animateColorAsState(
+        targetValue = targetCardColor,
+        animationSpec = tween(durationMillis = colorAnimMs, easing = FastOutSlowInEasing),
+        label = "todoCardBg_${item.entity.id}"
+    )
+
+    val targetBorderColor = when {
+        isDragging -> Color.Transparent
+        isSelected -> MaterialTheme.colorScheme.primary
+        item.urgency == TodoCardUrgency.OVERDUE -> StatusError.copy(alpha = 0.48f)
+        item.urgency == TodoCardUrgency.TODAY -> StatusWarning.copy(alpha = 0.58f)
+        item.urgency == TodoCardUrgency.FUTURE -> StatusSkyBlue.copy(alpha = 0.52f)
+        item.urgency == TodoCardUrgency.NONE -> MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)
+        else -> Color.Transparent
     }
+    val animatedBorderColor by animateColorAsState(
+        targetValue = targetBorderColor,
+        animationSpec = tween(durationMillis = colorAnimMs, easing = FastOutSlowInEasing),
+        label = "todoCardBorder_${item.entity.id}"
+    )
+    val borderWidth = when {
+        isDragging -> 0.dp
+        isSelected -> 1.4.dp
+        item.urgency == TodoCardUrgency.NONE -> 0.8.dp
+        else -> 1.1.dp
+    }
+    val cardBorder = if (isDragging) null else BorderStroke(borderWidth, animatedBorderColor)
 
     Surface(
         shape = RoundedCornerShape(20.dp),
-        color = cardColor,
+        color = animatedCardColor,
         border = cardBorder,
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -966,35 +977,55 @@ private fun TodoCardBodyContent(
         Modifier.clickable(onClick = onCardClick)
     }
 
+    val leftSlotWidth by animateDpAsState(
+        targetValue = if (isSelectionMode) 0.dp else 46.dp,
+        animationSpec = tween(durationMillis = fadeMs, easing = FastOutSlowInEasing),
+        label = "todoLeftSlotWidth_${todo.id}"
+    )
+    val leftSlotAlpha by animateFloatAsState(
+        targetValue = if (isSelectionMode) 0f else 1f,
+        animationSpec = tween(durationMillis = fadeMs, easing = FastOutSlowInEasing),
+        label = "todoLeftSlotAlpha_${todo.id}"
+    )
+    val startPadding by animateDpAsState(
+        targetValue = if (isSelectionMode) 16.dp else 8.dp,
+        animationSpec = tween(durationMillis = fadeMs, easing = FastOutSlowInEasing),
+        label = "todoStartPad_${todo.id}"
+    )
+
     Column(modifier = Modifier.fillMaxWidth()) {
-        // 主卡片头部行：严格锁定 68dp 统一高度（对齐任务卡片节奏），标题强制单行省略，无提醒待办不显示多余副标题
+        // 主卡片头部行：严格锁定 68dp 统一高度；多选态平滑隐藏左侧完成圆框并将多选方框移至右侧（方案 P1 物理防误触）
         val isDarkSurface = MaterialTheme.colorScheme.surface.luminance() < 0.5f
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(68.dp)
                 .then(rowClickModifier)
-                .padding(start = 8.dp, end = 10.dp),
+                .padding(start = startPadding, end = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                modifier = Modifier
-                    .size(42.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onToggleParent),
-                contentAlignment = Alignment.Center
-            ) {
-                if (isSelectionMode) {
-                    TodoBatchSelectionCheckbox(selected = isSelected)
-                } else {
-                    TodoRoundCheckbox(
-                        checked = todo.isCompleted,
-                        urgency = item.urgency
-                    )
+            if (leftSlotWidth > 0.5.dp) {
+                Box(
+                    modifier = Modifier
+                        .width(leftSlotWidth)
+                        .height(42.dp)
+                        .graphicsLayer { alpha = leftSlotAlpha },
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(CircleShape)
+                            .clickable(enabled = !isSelectionMode, onClick = onToggleParent),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        TodoRoundCheckbox(
+                            checked = todo.isCompleted,
+                            urgency = item.urgency
+                        )
+                    }
                 }
             }
-
-            Spacer(modifier = Modifier.width(4.dp))
 
             Column(
                 modifier = Modifier.weight(1f),
@@ -1106,21 +1137,27 @@ private fun TodoCardBodyContent(
                         )
                     }
                 }
-                if (!isSelectionMode) {
-                    Spacer(modifier = Modifier.width(2.dp))
-                }
+                Spacer(modifier = Modifier.width(2.dp))
             }
 
-            if (!isSelectionMode) {
-                IconButton(
-                    onClick = onMoreClick,
-                    modifier = Modifier.size(34.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.MoreHoriz,
-                        contentDescription = "更多操作",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+            // 右侧统一 34dp 槽位：常态为「更多 ···」，多选态平滑切换为多选方框（与左侧完成圆框物理隔离，杜绝退出误点）
+            Box(
+                modifier = Modifier.size(34.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                if (isSelectionMode) {
+                    TodoBatchSelectionCheckbox(selected = isSelected)
+                } else {
+                    IconButton(
+                        onClick = onMoreClick,
+                        modifier = Modifier.size(34.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.MoreHoriz,
+                            contentDescription = "更多操作",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
         }

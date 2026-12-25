@@ -15,7 +15,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -78,7 +77,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
@@ -872,7 +870,6 @@ private fun EditorSubtaskRow(
     onRemove: () -> Unit
 ) {
     val focusRequester = remember { FocusRequester() }
-    var isFieldFocused by remember { mutableStateOf(false) }
 
     LaunchedEffect(requestInitialFocus) {
         if (requestInitialFocus) {
@@ -933,45 +930,28 @@ private fun EditorSubtaskRow(
 
         Spacer(modifier = Modifier.width(8.dp))
 
-        // 未聚焦时以轻触聚焦覆盖层拦截 BasicTextField 默认长按放大镜，使长按整行顺畅透传至复用拖拽排序组件
-        Box(
-            modifier = Modifier.weight(1f),
-            contentAlignment = Alignment.CenterStart
-        ) {
-            NuntiaSingleLineTextField(
-                value = subtask.title,
-                onValueChange = onTitleChange,
-                placeholder = "输入子任务核对内容…",
-                fixedHeight = 24.dp,
-                textStyle = MaterialTheme.typography.bodyMedium.copy(
-                    color = if (subtask.isCompleted) {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    },
-                    textDecoration = if (subtask.isCompleted) TextDecoration.LineThrough else TextDecoration.None
-                ),
-                placeholderStyle = MaterialTheme.typography.bodyMedium,
-                placeholderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                keyboardActions = KeyboardActions(onNext = { onNextAction() }),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .focusRequester(focusRequester)
-                    .onFocusChanged { isFieldFocused = it.isFocused }
-            )
-            if (!isFieldFocused && !isDragging) {
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = { runCatching { focusRequester.requestFocus() } }
-                        )
-                )
-            }
-        }
+        // 与标题输入框一致直接响应轻触落点，点击哪位光标即精准落在哪位；长按 260ms 由外层 NuntiaReorderableSubtaskList 在系统选择超时前先行接管拖拽
+        NuntiaSingleLineTextField(
+            value = subtask.title,
+            onValueChange = onTitleChange,
+            placeholder = "输入子任务核对内容…",
+            fixedHeight = 24.dp,
+            textStyle = MaterialTheme.typography.bodyMedium.copy(
+                color = if (subtask.isCompleted) {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+                textDecoration = if (subtask.isCompleted) TextDecoration.LineThrough else TextDecoration.None
+            ),
+            placeholderStyle = MaterialTheme.typography.bodyMedium,
+            placeholderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+            keyboardActions = KeyboardActions(onNext = { onNextAction() }),
+            modifier = Modifier
+                .weight(1f)
+                .focusRequester(focusRequester)
+        )
 
         IconButton(
             onClick = onRemove,

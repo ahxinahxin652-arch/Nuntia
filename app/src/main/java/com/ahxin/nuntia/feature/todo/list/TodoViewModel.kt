@@ -131,7 +131,6 @@ data class TodoListUiState(
     val isCompletedSectionExpanded: Boolean = false,
     val isSelectionMode: Boolean = false,
     val selectedTodoIds: Set<Long> = emptySet(),
-    val totalSelectableCount: Int = 0,
     val totalUncompletedCount: Int = 0,
     val overdueCount: Int = 0,
     val todayCount: Int = 0,
@@ -255,7 +254,6 @@ class TodoViewModel(
             isCompletedSectionExpanded = sel.completedExpanded,
             isSelectionMode = sel.isSelectionMode && visibleIds.isNotEmpty(),
             selectedTodoIds = activeSelectedIds,
-            totalSelectableCount = visibleIds.size,
             totalUncompletedCount = allUncompleted.size,
             overdueCount = overdueCount,
             todayCount = todayCount,
@@ -306,27 +304,6 @@ class TodoViewModel(
             current.copy(
                 isSelectionMode = next.isNotEmpty(),
                 selectedTodoIds = next
-            )
-        }
-    }
-
-    fun toggleSelectAllVisible() {
-        val currentUi = uiState.value
-        val allVisibleIds = buildSet {
-            currentUi.pinnedItems.forEach { add(it.entity.id) }
-            currentUi.pendingItems.forEach { add(it.entity.id) }
-            currentUi.completedItems.forEach { add(it.entity.id) }
-        }
-        if (allVisibleIds.isEmpty()) return
-        selectionState.update { current ->
-            val nextSelected = if (current.selectedTodoIds.containsAll(allVisibleIds)) {
-                emptySet()
-            } else {
-                allVisibleIds
-            }
-            current.copy(
-                isSelectionMode = true,
-                selectedTodoIds = nextSelected
             )
         }
     }
