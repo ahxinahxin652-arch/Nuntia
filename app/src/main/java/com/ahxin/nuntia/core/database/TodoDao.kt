@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
@@ -66,6 +67,13 @@ interface TodoDao {
         "UPDATE todo_items SET sort_order = :sortOrder, updated_at = :updatedAt WHERE id = :id"
     )
     suspend fun updateSortOrder(id: Long, sortOrder: Int, updatedAt: Long)
+
+    @Transaction
+    suspend fun updateSortOrdersInTransaction(orderedIds: List<Long>, updatedAt: Long) {
+        orderedIds.forEachIndexed { index, id ->
+            updateSortOrder(id = id, sortOrder = (index + 1) * 10, updatedAt = updatedAt)
+        }
+    }
 
     @Query(
         "UPDATE todo_items SET subtasks_json = :subtasksJson, updated_at = :updatedAt WHERE id = :id"

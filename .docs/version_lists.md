@@ -4,6 +4,18 @@
 
 ---
 
+## v2.3.3（2026-12-25）· 小迭代
+### 优化（Changed）
+- **待办多选模式勾选热区精准限定至卡片右侧 1/3（`TodoScreen`）**：
+  - 多选态下关闭待办卡片左侧 2/3 区域的点击响应，仅在卡片最右侧 1/3 专属热区（覆盖右侧多选方框）响应勾选/取消勾选，兼顾单手便捷点选与浏览/滑动防误触；长按卡片任意位置仍可顺畅触发拖拽排序。
+
+### 修复（Fixed）
+- **彻底修复待办与子任务拖拽排序松手后短暂闪现原位/错位文字的闪屏问题（`NuntiaReorderableSubtaskList` / `TodoDao` / `TodoRepository`）**：
+  - 在 `NuntiaReorderableSubtaskList` 中引入同帧乐观键序（`pendingOrderKeys`）、按稳定业务键索引行高及独立兄弟位移动画 `Animatable`（松手即刻 `snapTo(0f)`），消除松手归零偏移至异步数据库回流间的 1–3 帧旧序闪屏；
+  - 将 `TodoDao.updateSortOrdersInTransaction()` 升级为 `@Transaction` 原子事务批量更新，杜绝 Room 逐行 `UPDATE` 触发中间乱序 `Flow` 回流导致的画面跳动。
+
+---
+
 ## v2.3.2（2026-12-25）· 小迭代
 ### 优化（Changed）
 - **待办多选顶栏极致精简与等高无跳动丝滑退场（`TodoScreen` / `TodoViewModel`）**：

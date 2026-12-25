@@ -218,18 +218,14 @@ class TodoRepository(
     }
 
     /**
-     * 固化待办分组内拖拽后的新顺序（按 10, 20, 30... 依次写入 sort_order）。
+     * 原子事务固化待办分组内拖拽后的新顺序（单次事务落库，避免 Room 逐行触发中间乱序闪烁）。
      */
     suspend fun reorderTodosInGroup(orderedTodoIds: List<Long>) {
         if (orderedTodoIds.size <= 1) return
-        val now = clock.nowMillis()
-        orderedTodoIds.forEachIndexed { index, id ->
-            todoDao.updateSortOrder(
-                id = id,
-                sortOrder = (index + 1) * 10,
-                updatedAt = now
-            )
-        }
+        todoDao.updateSortOrdersInTransaction(
+            orderedIds = orderedTodoIds,
+            updatedAt = clock.nowMillis()
+        )
     }
 
     /**

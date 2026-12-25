@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -965,16 +966,17 @@ private fun TodoCardBodyContent(
         label = "subtaskChevron_${todo.id}"
     )
 
-    val rowClickModifier = if (onCardLongPress != null) {
-        Modifier.combinedClickable(
+    val rowClickModifier = when {
+        // 多选模式下禁止整卡点击，仅右侧 1/3 专属热区响应勾选切换，防止浏览或轻触左侧标题时误选
+        isSelectionMode -> Modifier
+        onCardLongPress != null -> Modifier.combinedClickable(
             onClick = onCardClick,
             onLongClick = {
                 view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                 onCardLongPress()
             }
         )
-    } else {
-        Modifier.clickable(onClick = onCardClick)
+        else -> Modifier.clickable(onClick = onCardClick)
     }
 
     val leftSlotWidth by animateDpAsState(
@@ -994,171 +996,191 @@ private fun TodoCardBodyContent(
     )
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        // 主卡片头部行：严格锁定 68dp 统一高度；多选态平滑隐藏左侧完成圆框并将多选方框移至右侧（方案 P1 物理防误触）
+        // 主卡片头部行：严格锁定 68dp 统一高度；多选态平滑隐藏左侧完成圆框，并将勾选热区精准限定在卡片右侧 1/3
         val isDarkSurface = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-        Row(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(68.dp)
-                .then(rowClickModifier)
-                .padding(start = startPadding, end = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
         ) {
-            if (leftSlotWidth > 0.5.dp) {
-                Box(
-                    modifier = Modifier
-                        .width(leftSlotWidth)
-                        .height(42.dp)
-                        .graphicsLayer { alpha = leftSlotAlpha },
-                    contentAlignment = Alignment.CenterStart
-                ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(rowClickModifier)
+                    .padding(start = startPadding, end = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (leftSlotWidth > 0.5.dp) {
                     Box(
                         modifier = Modifier
-                            .size(42.dp)
-                            .clip(CircleShape)
-                            .clickable(enabled = !isSelectionMode, onClick = onToggleParent),
-                        contentAlignment = Alignment.Center
+                            .width(leftSlotWidth)
+                            .height(42.dp)
+                            .graphicsLayer { alpha = leftSlotAlpha },
+                        contentAlignment = Alignment.CenterStart
                     ) {
-                        TodoRoundCheckbox(
-                            checked = todo.isCompleted,
-                            urgency = item.urgency
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(CircleShape)
+                                .clickable(enabled = !isSelectionMode, onClick = onToggleParent),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            TodoRoundCheckbox(
+                                checked = todo.isCompleted,
+                                urgency = item.urgency
+                            )
+                        }
                     }
                 }
-            }
 
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                Text(
-                    text = todo.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = if (todo.isCompleted || isArchivedRow) {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    },
-                    textDecoration = if (todo.isCompleted) TextDecoration.LineThrough else TextDecoration.None,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Text(
+                        text = todo.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = if (todo.isCompleted || isArchivedRow) {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
+                        textDecoration = if (todo.isCompleted) TextDecoration.LineThrough else TextDecoration.None,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
 
-                if (item.scheduleBadgeText != null) {
-                    val badgeBg = when (item.urgency) {
-                        TodoCardUrgency.OVERDUE -> StatusError.copy(alpha = 0.13f)
-                        TodoCardUrgency.TODAY -> StatusWarning.copy(alpha = 0.15f)
-                        TodoCardUrgency.FUTURE -> StatusSkyBlue.copy(alpha = 0.15f)
-                        TodoCardUrgency.NONE, TodoCardUrgency.COMPLETED -> MaterialTheme.colorScheme.surfaceVariant
+                    if (item.scheduleBadgeText != null) {
+                        val badgeBg = when (item.urgency) {
+                            TodoCardUrgency.OVERDUE -> StatusError.copy(alpha = 0.13f)
+                            TodoCardUrgency.TODAY -> StatusWarning.copy(alpha = 0.15f)
+                            TodoCardUrgency.FUTURE -> StatusSkyBlue.copy(alpha = 0.15f)
+                            TodoCardUrgency.NONE, TodoCardUrgency.COMPLETED -> MaterialTheme.colorScheme.surfaceVariant
+                        }
+                        val badgeFg = when (item.urgency) {
+                            TodoCardUrgency.OVERDUE -> StatusError
+                            TodoCardUrgency.TODAY -> if (isDarkSurface) StatusWarning else StatusWarningTextLight
+                            TodoCardUrgency.FUTURE -> if (isDarkSurface) StatusSkyBlue else StatusSkyBlueTextLight
+                            TodoCardUrgency.NONE, TodoCardUrgency.COMPLETED -> MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                        Row(
+                            modifier = Modifier
+                                .height(20.dp)
+                                .clip(RoundedCornerShape(7.dp))
+                                .background(badgeBg)
+                                .padding(horizontal = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = when (todo.uiMode) {
+                                    ReminderUiMode.FULLSCREEN_FLASH -> Icons.Rounded.Alarm
+                                    ReminderUiMode.TRANSIENT_OVERLAY -> Icons.Rounded.PictureInPictureAlt
+                                    ReminderUiMode.NONE -> Icons.Rounded.NotificationsNone
+                                },
+                                contentDescription = null,
+                                tint = badgeFg,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Text(
+                                text = item.scheduleBadgeText,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = badgeFg,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
-                    val badgeFg = when (item.urgency) {
-                        TodoCardUrgency.OVERDUE -> StatusError
-                        TodoCardUrgency.TODAY -> if (isDarkSurface) StatusWarning else StatusWarningTextLight
-                        TodoCardUrgency.FUTURE -> if (isDarkSurface) StatusSkyBlue else StatusSkyBlueTextLight
-                        TodoCardUrgency.NONE, TodoCardUrgency.COMPLETED -> MaterialTheme.colorScheme.onSurfaceVariant
+                }
+
+                Spacer(modifier = Modifier.width(6.dp))
+
+                // 子任务进度与折叠指示胶囊
+                if (item.totalSubtaskCount > 0) {
+                    val allSubDone = item.completedSubtaskCount == item.totalSubtaskCount
+                    val pillBg = if (isExpanded) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant
+                    }
+                    val pillFg = when {
+                        allSubDone -> StatusSuccess
+                        isExpanded -> MaterialTheme.colorScheme.primary
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
                     }
                     Row(
                         modifier = Modifier
-                            .height(20.dp)
-                            .clip(RoundedCornerShape(7.dp))
-                            .background(badgeBg)
-                            .padding(horizontal = 7.dp),
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(pillBg)
+                            .then(if (!isSelectionMode) Modifier.clickable(onClick = onToggleExpand) else Modifier)
+                            .padding(horizontal = 9.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         Icon(
-                            imageVector = when (todo.uiMode) {
-                                ReminderUiMode.FULLSCREEN_FLASH -> Icons.Rounded.Alarm
-                                ReminderUiMode.TRANSIENT_OVERLAY -> Icons.Rounded.PictureInPictureAlt
-                                ReminderUiMode.NONE -> Icons.Rounded.NotificationsNone
-                            },
+                            imageVector = Icons.Rounded.Checklist,
                             contentDescription = null,
-                            tint = badgeFg,
-                            modifier = Modifier.size(12.dp)
+                            tint = pillFg,
+                            modifier = Modifier.size(13.dp)
                         )
                         Text(
-                            text = item.scheduleBadgeText,
+                            text = "${item.completedSubtaskCount}/${item.totalSubtaskCount}",
                             style = MaterialTheme.typography.labelSmall,
-                            color = badgeFg,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
+                            fontWeight = FontWeight.SemiBold,
+                            color = pillFg
                         )
+                        if (!isSelectionMode) {
+                            Icon(
+                                imageVector = Icons.Rounded.ExpandMore,
+                                contentDescription = if (isExpanded) "收起子任务" else "展开子任务",
+                                tint = pillFg,
+                                modifier = Modifier
+                                    .size(15.dp)
+                                    .rotate(chevronRotation)
+                            )
+                        }
                     }
+                    Spacer(modifier = Modifier.width(2.dp))
                 }
-            }
 
-            Spacer(modifier = Modifier.width(6.dp))
-
-            // 子任务进度与折叠指示胶囊
-            if (item.totalSubtaskCount > 0) {
-                val allSubDone = item.completedSubtaskCount == item.totalSubtaskCount
-                val pillBg = if (isExpanded) {
-                    MaterialTheme.colorScheme.primaryContainer
-                } else {
-                    MaterialTheme.colorScheme.surfaceVariant
-                }
-                val pillFg = when {
-                    allSubDone -> StatusSuccess
-                    isExpanded -> MaterialTheme.colorScheme.primary
-                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                }
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(pillBg)
-                        .clickable(onClick = onToggleExpand)
-                        .padding(horizontal = 9.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                // 右侧统一 34dp 槽位：常态为「更多 ···」，多选态平滑切换为多选方框
+                Box(
+                    modifier = Modifier.size(34.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Checklist,
-                        contentDescription = null,
-                        tint = pillFg,
-                        modifier = Modifier.size(13.dp)
-                    )
-                    Text(
-                        text = "${item.completedSubtaskCount}/${item.totalSubtaskCount}",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = pillFg
-                    )
-                    if (!isSelectionMode) {
-                        Icon(
-                            imageVector = Icons.Rounded.ExpandMore,
-                            contentDescription = if (isExpanded) "收起子任务" else "展开子任务",
-                            tint = pillFg,
-                            modifier = Modifier
-                                .size(15.dp)
-                                .rotate(chevronRotation)
-                        )
+                    if (isSelectionMode) {
+                        TodoBatchSelectionCheckbox(selected = isSelected)
+                    } else {
+                        IconButton(
+                            onClick = onMoreClick,
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.MoreHoriz,
+                                contentDescription = "更多操作",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
-                Spacer(modifier = Modifier.width(2.dp))
             }
 
-            // 右侧统一 34dp 槽位：常态为「更多 ···」，多选态平滑切换为多选方框（与左侧完成圆框物理隔离，杜绝退出误点）
-            Box(
-                modifier = Modifier.size(34.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                if (isSelectionMode) {
-                    TodoBatchSelectionCheckbox(selected = isSelected)
-                } else {
-                    IconButton(
-                        onClick = onMoreClick,
-                        modifier = Modifier.size(34.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.MoreHoriz,
-                            contentDescription = "更多操作",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+            // 多选态专属右侧 1/3 勾选点击热区：左侧 2/3 不响应点击防误触，单手点选右侧依然舒适顺手
+            if (isSelectionMode) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .fillMaxWidth(1f / 3f)
+                        .fillMaxHeight()
+                        .clip(
+                            if (isArchivedRow) RoundedCornerShape(0.dp)
+                            else RoundedCornerShape(topEnd = 20.dp, bottomEnd = 20.dp)
                         )
-                    }
-                }
+                        .clickable(onClick = onCardClick)
+                )
             }
         }
 

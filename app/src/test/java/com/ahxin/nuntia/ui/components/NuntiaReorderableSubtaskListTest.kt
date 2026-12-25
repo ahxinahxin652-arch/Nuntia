@@ -52,4 +52,22 @@ class NuntiaReorderableSubtaskListTest {
         assertEquals(2, hitTestRowIndex(120f, heights, spacing))
         assertNull(hitTestRowIndex(200f, heights, spacing))
     }
+
+    @Test
+    fun applyOptimisticKeyOrderReordersImmediatelyAndFallsBackOnMembershipChange() {
+        val items = listOf("A", "B", "C")
+        assertEquals(
+            listOf("B", "C", "A"),
+            applyOptimisticKeyOrder(items, listOf("B", "C", "A")) { it }
+        )
+        // 上游列表长度或键集合发生变化时安全回退
+        assertEquals(
+            items,
+            applyOptimisticKeyOrder(items, listOf("B", "A")) { it }
+        )
+        assertEquals(
+            items,
+            applyOptimisticKeyOrder(items, listOf("B", "C", "Z")) { it }
+        )
+    }
 }
