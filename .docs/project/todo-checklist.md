@@ -11,13 +11,13 @@
   - `app/src/main/java/com/ahxin/nuntia/core/database/TodoItemEntity.kt`（表 `todo_items`，内含 `@Serializable data class TodoSubtask` 序列化至 `subtasks_json`）
   - `app/src/main/java/com/ahxin/nuntia/core/database/TodoDao.kt`、`TodoRepository.kt`（返回 `SubtaskToggleOutcome`）
 - **UI 与状态层**：
-  - 列表：`feature/todo/list/TodoScreen.kt` → `TodoViewModel.kt`（`TodoListUiState`、`TodoCardUiModel`、`TodoFilter`、`TodoSectionBucket`（含顶部 `PINNED` 已置顶分组）、`TodoSnackbarEvent`，提醒时间统一按中文 12 小时制「上午 / 下午 hh:mm」展示，已完成区采用一体化「归档收纳卡」+ `LocalNuntiaMotion` 丝滑生长动画；子任务复用 `NuntiaReorderableSubtaskList` 支持长按浮起拖拽排序；卡片保持极简，置顶操作收纳于 `···` 抽屉与编辑页顶栏）
+  - 列表：`feature/todo/list/TodoScreen.kt` → `TodoViewModel.kt`（`TodoListUiState`、`TodoCardUiModel`、`TodoFilter`、`TodoSectionBucket`（极简三分组：`PINNED` 置顶 / `PENDING` 待完成 / `COMPLETED` 已完成）、`TodoListSorter`、`TodoSnackbarEvent`，提醒时间统一按中文 12 小时制「上午 / 下午 hh:mm」展示；支持 Google Keep 增强版长按双态：长按不松手直接组内拖拽排序，原地松手进多选批量删除，多选态下仍可长按排序并支持一键撤销）
   - 编辑：`feature/todo/editor/TodoEditorScreen.kt` → `TodoEditorViewModel.kt`（`TodoEditorUiState`，复用 `feature/cron/editor/ReminderStylePreset`、Google Keep 风格 12 小时制 `NuntiaTimePickerDialog`、`NuntiaReorderableSubtaskList` 无手柄长按拖拽排序与全站统一软键盘收起基础设施 `NuntiaInputController`，顶栏支持一键置顶切换）
 
 ## 核心状态流转与跨组件链路
 
 1. **保存与重排**：`TodoEditorScreen` → `TodoEditorViewModel.save()` → `TodoRepository.saveTodo()`（`enforceConstraints()` 清理空白子任务、按 `reminderAt` 变更推导 `reminderFired`、子任务全满则自动标记完成）→ `TodoDao.insert/update` → 若已完成则 `NotificationHelper.cancelTodoNotifications()` → 跨表清理孤儿音频 → `AlarmRescheduler.rescheduleNext()`。
-2. **列表分组与时钟驱动**：`TodoDao.observeActiveTodos()` + `selectionState` + `TodoViewModel.ticker`（对齐下一整分钟、最近到期时刻或次日 00:00，退后台 5 秒冻结）→ `TodoListUiState`；分组规则：`isCompleted` → `COMPLETED`；未完成且 `isPinned` → `PINNED`（已置顶，若已逾期仍保留逾期红框/红字警示）；`reminderAt == null` → `CHECKLIST`；`reminderAt < now` → `OVERDUE`；当日未来 → `TODAY`；其余未来 → `UPCOMING`。分组标题与首条待办间距收紧为 `4dp`、卡间 `8dp`、组间 `14dp`。
+2. **极简三分组、方案 S1 排序与长按双态交互**：`TodoDao.observeActiveTodos()` + `selectionState` + `TodoViewModel.ticker`（对齐下一整分钟、最近到期时刻或次日 00:00，退后台 5 秒冻结）→ `TodoListUiState`；分组精简为三大分组：`PINNED`（置顶，默认 `pinned_at DESC` 后置顶在上，支持组内拖拽排序）、`PENDING`（待完成，采用方案 S1：有提醒按 `reminderAt ASC` 排前，无提醒随时清单按 `createdAt DESC` 排后，支持组内拖拽固化 `sort_order`）、`COMPLETED`（已完成一体化归档卡，按 `completedAt DESC` 后完成在上，不可拖拽排序但支持长按进入多选批量删除）。分组标题与首条待办间距保持 `4dp`、卡间 `8dp`、组间 `12dp`。
 3. **父子级联完成与撤销**：
    - 勾选父待办 / 通知栏「✓ 已完成」/ 模式 B 轻弹窗「✓ 已完成」/ 模式 C 全屏完成 → `TodoRepository.completeTodoAndAllSubtasks()` 将所有子任务一并置为完成、`isCompleted = true`、`reminderFired = true`，取消该待办通知并重排闹钟，同时返回变更前快照供列表页 Snackbar「撤销」（`restoreSnapshot()`）。
    - 勾选单条子任务 → `TodoRepository.toggleSubtask()`：若所有子任务全部勾选，自动将父待办归入 `COMPLETED`；若在已完成待办中取消任意子任务，自动恢复父待办为未完成（且若 `reminderAt > now` 则重置 `reminderFired = false` 重新挂闹钟）。

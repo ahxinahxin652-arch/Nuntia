@@ -63,10 +63,23 @@ class TodoRepository(
             else -> null
         }
 
+        val resolvedPinnedAt = when {
+            !constrained.isPinned -> null
+            existing?.isPinned == true -> existing.pinnedAt ?: constrained.pinnedAt ?: now
+            else -> constrained.pinnedAt ?: now
+        }
+        val resolvedSortOrder = when {
+            existing == null -> 0
+            existing.isPinned != constrained.isPinned -> 0
+            else -> existing.sortOrder
+        }
+
         val prepared = constrained.copy(
             reminderFired = if (finalCompleted) true else resolvedFired,
             isCompleted = finalCompleted,
             completedAt = finalCompletedAt,
+            pinnedAt = resolvedPinnedAt,
+            sortOrder = resolvedSortOrder,
             createdAt = existing?.createdAt ?: now,
             updatedAt = now
         )
@@ -193,11 +206,56 @@ class TodoRepository(
     }
 
     suspend fun setPinned(todoId: Long, pinned: Boolean) {
+        val now = clock.nowMillis()
+        // 置顶时重置 sortOrder=0 并写入最新 pinnedAt，保证后置顶的永远跃升至置顶组首条；取消置顶亦重置 sortOrder=0 回归 S1 自然位
         todoDao.updatePinned(
             id = todoId,
             isPinned = pinned,
-            updatedAt = clock.nowMillis()
+            pinnedAt = if (pinned) now else null,
+            sortOrder = 0,
+            updatedAt = now
         )
+    }
+
+    /**
+     * 固化待办分组内拖拽后的新顺序（按 10, 20, 30... 依次写入 sort_order）。
+     */
+    suspend fun reorderTodosInGroup(orderedTodoIds: List<Long>) {
+        if (orderedTodoIds.size <= 1) return
+        val now = clock.nowMillis()
+        orderedTodoIds.forEachIndexed { index, id ->
+            todoDao.updateSortOrder(
+                id = id,
+                sortOrder = (index + 1) * 10,
+                updatedAt = now
+            )
+        }
+    }
+
+    /**
+     * 批量软删除多条待办并返回删除前的实体快照列表以支持一键撤销。
+     */
+    suspend fun deleteTodos(todoIds: List<Long>): List<TodoItemEntity> {
+        if (todoIds.isEmpty()) return emptyList()
+        val snapshots = todoIds.mapNotNull { todoDao.getById(it) }
+        if (snapshots.isEmpty()) return emptyList()
+        val now = clock.nowMillis()
+        val validIds = snapshots.map { it.id }
+        todoDao.softDeleteByIds(validIds, now)
+        validIds.forEach { notificationHelper?.cancelTodoNotifications(it) }
+        cleanupOrphanAudio()
+        alarmRescheduler.rescheduleNext()
+        return snapshots
+    }
+
+    /**
+     * 批量恢复刚才软删除的多条待办（用于批量删除后 Snackbar 一键撤销）。
+     */
+    suspend fun restoreDeletedTodos(snapshots: List<TodoItemEntity>) {
+        if (snapshots.isEmpty()) return
+        val now = clock.nowMillis()
+        todoDao.restoreDeletedByIds(snapshots.map { it.id }, now)
+        alarmRescheduler.rescheduleNext()
     }
 
     /**

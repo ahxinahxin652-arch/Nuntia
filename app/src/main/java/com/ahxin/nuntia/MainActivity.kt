@@ -25,8 +25,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
@@ -152,13 +154,17 @@ private fun NuntiaMainApp() {
     )
     val tabRouteSet = setOf(Routes.TASKS, Routes.TODO, Routes.SETTINGS)
     val showBottomBar = currentRoute in tabRouteSet
-    val showAddFab = currentRoute == Routes.TASKS || currentRoute == Routes.TODO
+    var isTodoSelectionMode by remember { mutableStateOf(false) }
+    val showAddFab = currentRoute == Routes.TASKS || (currentRoute == Routes.TODO && !isTodoSelectionMode)
     val sharedSnackbarHostState = remember { SnackbarHostState() }
     val inputController = rememberNuntiaInputController()
 
-    // 任意路由切换（含底部 Tab 切换、跳转编辑页或返回）自动清除焦点并收起软键盘
+    // 任意路由切换（含底部 Tab 切换、跳转编辑页或返回）自动清除焦点并收起软键盘，离开待办 Tab 时重置多选 FAB 门控
     LaunchedEffect(currentRoute) {
         inputController.dismissKeyboard()
+        if (currentRoute != Routes.TODO) {
+            isTodoSelectionMode = false
+        }
     }
 
     CompositionLocalProvider(
@@ -255,7 +261,8 @@ private fun NuntiaMainApp() {
                 composable(Routes.TODO) {
                     TodoScreen(
                         onCreateTodo = { navController.navigate(Routes.todoEditor(0L)) },
-                        onEditTodo = { id -> navController.navigate(Routes.todoEditor(id)) }
+                        onEditTodo = { id -> navController.navigate(Routes.todoEditor(id)) },
+                        onSelectionModeChange = { active -> isTodoSelectionMode = active }
                     )
                 }
                 composable(Routes.SETTINGS) {

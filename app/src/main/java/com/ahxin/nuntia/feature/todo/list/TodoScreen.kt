@@ -1,5 +1,8 @@
 package com.ahxin.nuntia.feature.todo.list
 
+import android.view.HapticFeedbackConstants
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -10,10 +13,13 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,7 +36,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -39,6 +44,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.NotificationsNone
@@ -56,7 +63,9 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -68,9 +77,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ahxin.nuntia.core.database.ReminderUiMode
@@ -84,14 +96,16 @@ import com.ahxin.nuntia.ui.theme.AnimationLevel
 import com.ahxin.nuntia.ui.theme.LocalNuntiaMotion
 import com.ahxin.nuntia.ui.theme.StatusError
 import com.ahxin.nuntia.ui.theme.StatusSuccess
-import com.ahxin.nuntia.ui.theme.StatusWarning
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 
 /**
  * 待办事项一级主界面。
  *
- * @description 面向高频单次重要事件与日常核对清单：采用时间紧迫度分组、顶部快捷筛选胶囊、零跳动平滑高度展开的子任务手风琴（8dp 防误触间距 + 46dp 独立触控行），支持父子级联完成与误触一键撤销。
+ * @description 采用极简三分组架构（置顶 / 待完成 / 已完成）最大化首屏信息密度：
+ * 1. 「置顶」按后置顶在上排序、「待完成」采用方案 S1（有提醒升序优先，随时清单倒序沉底），两组均支持组内长按无手柄拖拽排序；
+ * 2. 采用 Google Keep 增强版双态长按手势（方案 M1 升级版）：长按不松手直接上下拖动排序，原地松手无缝进入多选批量删除模式，且在多选态下仍支持随时长按拖拽整理顺序；
+ * 3. 「已完成」采用一体化归档收纳卡 + 丝滑垂直生长动画（不可拖拽排序，支持长按进入多选批量清理），批量删除与完成操作均支持 Snackbar 一键撤销。
  * @author Ahxin
  * @date 2026-12-22
  */
@@ -99,6 +113,7 @@ import org.koin.androidx.compose.koinViewModel
 fun TodoScreen(
     onCreateTodo: () -> Unit,
     onEditTodo: (Long) -> Unit,
+    onSelectionModeChange: (Boolean) -> Unit = {},
     viewModel: TodoViewModel = koinViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -107,8 +122,21 @@ fun TodoScreen(
     val snackbarHostState = sharedSnackbarHostState ?: localSnackbarHostState
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
+    val motion = LocalNuntiaMotion.current
 
     var actionItem by remember { mutableStateOf<TodoCardUiModel?>(null) }
+
+    BackHandler(enabled = uiState.isSelectionMode) {
+        viewModel.clearSelection()
+    }
+
+    LaunchedEffect(uiState.isSelectionMode) {
+        onSelectionModeChange(uiState.isSelectionMode)
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { onSelectionModeChange(false) }
+    }
 
     LaunchedEffect(viewModel) {
         viewModel.snackbarEvents.collect { event ->
@@ -119,7 +147,7 @@ fun TodoScreen(
                 duration = SnackbarDuration.Short
             )
             if (result == SnackbarResult.ActionPerformed && event.withUndo) {
-                viewModel.undoLastCompletion()
+                viewModel.performUndo(event.undoKind)
             }
         }
     }
@@ -141,11 +169,33 @@ fun TodoScreen(
             }
         },
         topBar = {
-            NuntiaTabTopBar(
-                title = "待办",
-                subtitle = topBarSubtitle,
-                isScrolled = listState.canScrollBackward
-            )
+            val fadeMs = if (motion.level == AnimationLevel.NONE) 0 else motion.screenFadeMs
+            AnimatedContent(
+                targetState = uiState.isSelectionMode,
+                transitionSpec = {
+                    fadeIn(tween(fadeMs, easing = FastOutSlowInEasing)) togetherWith
+                        fadeOut(tween((fadeMs * 0.75f).toInt().coerceAtLeast(0), easing = FastOutSlowInEasing))
+                },
+                label = "todoTopBarMode"
+            ) { selectionActive ->
+                if (selectionActive) {
+                    TodoSelectionTopBar(
+                        selectedCount = uiState.selectedTodoIds.size,
+                        allSelected = uiState.totalSelectableCount > 0 &&
+                            uiState.selectedTodoIds.size >= uiState.totalSelectableCount,
+                        isScrolled = listState.canScrollBackward,
+                        onClose = viewModel::clearSelection,
+                        onToggleSelectAll = viewModel::toggleSelectAllVisible,
+                        onDeleteSelected = viewModel::deleteSelectedTodos
+                    )
+                } else {
+                    NuntiaTabTopBar(
+                        title = "待办",
+                        subtitle = topBarSubtitle,
+                        isScrolled = listState.canScrollBackward
+                    )
+                }
+            }
         }
     ) { innerPadding ->
         Column(
@@ -164,7 +214,7 @@ fun TodoScreen(
                 onSelect = viewModel::selectFilter
             )
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             if (uiState.isLoading) {
                 Spacer(modifier = Modifier.fillMaxSize())
@@ -174,49 +224,71 @@ fun TodoScreen(
                     onCreateTodo = onCreateTodo
                 )
             } else {
-                // 精确控制「组内紧（标题与首卡 4dp、卡间 8dp）、组间松（14dp）」视觉接近性，避免全局 spacedBy 造成标签与卡片疏离
                 val hasPinned = uiState.pinnedItems.isNotEmpty()
-                val hasOverdue = uiState.overdueItems.isNotEmpty()
-                val hasToday = uiState.todayItems.isNotEmpty()
-                val hasUpcoming = uiState.upcomingItems.isNotEmpty()
-                val hasChecklist = uiState.checklistItems.isNotEmpty()
-                val hasAnyUncompleted = hasPinned || hasOverdue || hasToday || hasUpcoming || hasChecklist
+                val hasPending = uiState.pendingItems.isNotEmpty()
+                val hasAnyUncompleted = hasPinned || hasPending
 
                 LazyColumn(
                     state = listState,
                     contentPadding = PaddingValues(bottom = 116.dp)
                 ) {
                     if (hasPinned) {
-                        item(key = "section_pinned") {
+                        item(key = "section_pinned_header") {
                             TodoSectionHeader(
-                                title = "已置顶",
+                                title = "置顶",
                                 count = uiState.pinnedItems.size,
                                 accentColor = MaterialTheme.colorScheme.tertiary,
                                 isFirstSection = true,
                                 leadingIcon = Icons.Rounded.PushPin
                             )
                         }
-                        itemsIndexed(
-                            items = uiState.pinnedItems,
-                            key = { _, it -> "todo_${it.entity.id}" }
-                        ) { idx, item ->
-                            Box(
-                                modifier = Modifier.padding(
-                                    bottom = if (idx < uiState.pinnedItems.lastIndex) 8.dp else 0.dp
-                                )
-                            ) {
+                        item(key = "section_pinned_group") {
+                            NuntiaReorderableSubtaskList(
+                                items = uiState.pinnedItems,
+                                itemKey = { "todo_${it.entity.id}" },
+                                onReorder = { from, to ->
+                                    viewModel.reorderTodosInBucket(TodoSectionBucket.PINNED, from, to)
+                                },
+                                spacing = 8.dp,
+                                itemShape = RoundedCornerShape(20.dp),
+                                enabled = uiState.pinnedItems.size > 1,
+                                onLongPressReleaseWithoutDrag = { item ->
+                                    if (!uiState.isSelectionMode) {
+                                        viewModel.enterSelectionMode(item.entity.id)
+                                    } else {
+                                        viewModel.toggleSelection(item.entity.id)
+                                    }
+                                }
+                            ) { item, isDragging ->
                                 TodoAccordionCard(
                                     item = item,
-                                    isExpanded = item.entity.id in uiState.expandedTodoIds,
+                                    isExpanded = !uiState.isSelectionMode && item.entity.id in uiState.expandedTodoIds,
+                                    isSelectionMode = uiState.isSelectionMode,
+                                    isSelected = item.entity.id in uiState.selectedTodoIds,
+                                    isDragging = isDragging,
                                     onCardClick = {
-                                        if (item.subtasks.isNotEmpty()) {
+                                        if (uiState.isSelectionMode) {
+                                            viewModel.toggleSelection(item.entity.id)
+                                        } else if (item.subtasks.isNotEmpty()) {
                                             viewModel.toggleExpanded(item.entity.id)
                                         } else {
                                             onEditTodo(item.entity.id)
                                         }
                                     },
-                                    onToggleExpand = { viewModel.toggleExpanded(item.entity.id) },
-                                    onToggleParent = { viewModel.toggleTodoCompleted(item.entity) },
+                                    onToggleExpand = {
+                                        if (uiState.isSelectionMode) {
+                                            viewModel.toggleSelection(item.entity.id)
+                                        } else {
+                                            viewModel.toggleExpanded(item.entity.id)
+                                        }
+                                    },
+                                    onToggleParent = {
+                                        if (uiState.isSelectionMode) {
+                                            viewModel.toggleSelection(item.entity.id)
+                                        } else {
+                                            viewModel.toggleTodoCompleted(item.entity)
+                                        }
+                                    },
                                     onToggleSubtask = { subId -> viewModel.toggleSubtask(item.entity.id, subId) },
                                     onReorderSubtasks = { from, to -> viewModel.reorderSubtasks(item.entity.id, from, to) },
                                     onEditClick = { onEditTodo(item.entity.id) },
@@ -226,153 +298,62 @@ fun TodoScreen(
                         }
                     }
 
-                    if (hasOverdue) {
-                        item(key = "section_overdue") {
+                    if (hasPending) {
+                        item(key = "section_pending_header") {
                             TodoSectionHeader(
-                                title = "已逾期",
-                                count = uiState.overdueItems.size,
-                                accentColor = StatusError,
+                                title = "待完成",
+                                count = uiState.pendingItems.size,
+                                accentColor = MaterialTheme.colorScheme.primary,
                                 isFirstSection = !hasPinned
                             )
                         }
-                        itemsIndexed(
-                            items = uiState.overdueItems,
-                            key = { _, it -> "todo_${it.entity.id}" }
-                        ) { idx, item ->
-                            Box(
-                                modifier = Modifier.padding(
-                                    bottom = if (idx < uiState.overdueItems.lastIndex) 8.dp else 0.dp
-                                )
-                            ) {
+                        item(key = "section_pending_group") {
+                            NuntiaReorderableSubtaskList(
+                                items = uiState.pendingItems,
+                                itemKey = { "todo_${it.entity.id}" },
+                                onReorder = { from, to ->
+                                    viewModel.reorderTodosInBucket(TodoSectionBucket.PENDING, from, to)
+                                },
+                                spacing = 8.dp,
+                                itemShape = RoundedCornerShape(20.dp),
+                                enabled = uiState.pendingItems.size > 1,
+                                onLongPressReleaseWithoutDrag = { item ->
+                                    if (!uiState.isSelectionMode) {
+                                        viewModel.enterSelectionMode(item.entity.id)
+                                    } else {
+                                        viewModel.toggleSelection(item.entity.id)
+                                    }
+                                }
+                            ) { item, isDragging ->
                                 TodoAccordionCard(
                                     item = item,
-                                    isExpanded = item.entity.id in uiState.expandedTodoIds,
+                                    isExpanded = !uiState.isSelectionMode && item.entity.id in uiState.expandedTodoIds,
+                                    isSelectionMode = uiState.isSelectionMode,
+                                    isSelected = item.entity.id in uiState.selectedTodoIds,
+                                    isDragging = isDragging,
                                     onCardClick = {
-                                        if (item.subtasks.isNotEmpty()) {
+                                        if (uiState.isSelectionMode) {
+                                            viewModel.toggleSelection(item.entity.id)
+                                        } else if (item.subtasks.isNotEmpty()) {
                                             viewModel.toggleExpanded(item.entity.id)
                                         } else {
                                             onEditTodo(item.entity.id)
                                         }
                                     },
-                                    onToggleExpand = { viewModel.toggleExpanded(item.entity.id) },
-                                    onToggleParent = { viewModel.toggleTodoCompleted(item.entity) },
-                                    onToggleSubtask = { subId -> viewModel.toggleSubtask(item.entity.id, subId) },
-                                    onReorderSubtasks = { from, to -> viewModel.reorderSubtasks(item.entity.id, from, to) },
-                                    onEditClick = { onEditTodo(item.entity.id) },
-                                    onMoreClick = { actionItem = item }
-                                )
-                            }
-                        }
-                    }
-
-                    if (hasToday) {
-                        item(key = "section_today") {
-                            TodoSectionHeader(
-                                title = "今天",
-                                count = uiState.todayItems.size,
-                                accentColor = MaterialTheme.colorScheme.primary,
-                                isFirstSection = !hasPinned && !hasOverdue
-                            )
-                        }
-                        itemsIndexed(
-                            items = uiState.todayItems,
-                            key = { _, it -> "todo_${it.entity.id}" }
-                        ) { idx, item ->
-                            Box(
-                                modifier = Modifier.padding(
-                                    bottom = if (idx < uiState.todayItems.lastIndex) 8.dp else 0.dp
-                                )
-                            ) {
-                                TodoAccordionCard(
-                                    item = item,
-                                    isExpanded = item.entity.id in uiState.expandedTodoIds,
-                                    onCardClick = {
-                                        if (item.subtasks.isNotEmpty()) {
-                                            viewModel.toggleExpanded(item.entity.id)
+                                    onToggleExpand = {
+                                        if (uiState.isSelectionMode) {
+                                            viewModel.toggleSelection(item.entity.id)
                                         } else {
-                                            onEditTodo(item.entity.id)
+                                            viewModel.toggleExpanded(item.entity.id)
                                         }
                                     },
-                                    onToggleExpand = { viewModel.toggleExpanded(item.entity.id) },
-                                    onToggleParent = { viewModel.toggleTodoCompleted(item.entity) },
-                                    onToggleSubtask = { subId -> viewModel.toggleSubtask(item.entity.id, subId) },
-                                    onReorderSubtasks = { from, to -> viewModel.reorderSubtasks(item.entity.id, from, to) },
-                                    onEditClick = { onEditTodo(item.entity.id) },
-                                    onMoreClick = { actionItem = item }
-                                )
-                            }
-                        }
-                    }
-
-                    if (hasUpcoming) {
-                        item(key = "section_upcoming") {
-                            TodoSectionHeader(
-                                title = "即将到来",
-                                count = uiState.upcomingItems.size,
-                                accentColor = StatusWarning,
-                                isFirstSection = !hasPinned && !hasOverdue && !hasToday
-                            )
-                        }
-                        itemsIndexed(
-                            items = uiState.upcomingItems,
-                            key = { _, it -> "todo_${it.entity.id}" }
-                        ) { idx, item ->
-                            Box(
-                                modifier = Modifier.padding(
-                                    bottom = if (idx < uiState.upcomingItems.lastIndex) 8.dp else 0.dp
-                                )
-                            ) {
-                                TodoAccordionCard(
-                                    item = item,
-                                    isExpanded = item.entity.id in uiState.expandedTodoIds,
-                                    onCardClick = {
-                                        if (item.subtasks.isNotEmpty()) {
-                                            viewModel.toggleExpanded(item.entity.id)
+                                    onToggleParent = {
+                                        if (uiState.isSelectionMode) {
+                                            viewModel.toggleSelection(item.entity.id)
                                         } else {
-                                            onEditTodo(item.entity.id)
+                                            viewModel.toggleTodoCompleted(item.entity)
                                         }
                                     },
-                                    onToggleExpand = { viewModel.toggleExpanded(item.entity.id) },
-                                    onToggleParent = { viewModel.toggleTodoCompleted(item.entity) },
-                                    onToggleSubtask = { subId -> viewModel.toggleSubtask(item.entity.id, subId) },
-                                    onReorderSubtasks = { from, to -> viewModel.reorderSubtasks(item.entity.id, from, to) },
-                                    onEditClick = { onEditTodo(item.entity.id) },
-                                    onMoreClick = { actionItem = item }
-                                )
-                            }
-                        }
-                    }
-
-                    if (hasChecklist) {
-                        item(key = "section_checklist") {
-                            TodoSectionHeader(
-                                title = "随时清单",
-                                count = uiState.checklistItems.size,
-                                accentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                isFirstSection = !hasPinned && !hasOverdue && !hasToday && !hasUpcoming
-                            )
-                        }
-                        itemsIndexed(
-                            items = uiState.checklistItems,
-                            key = { _, it -> "todo_${it.entity.id}" }
-                        ) { idx, item ->
-                            Box(
-                                modifier = Modifier.padding(
-                                    bottom = if (idx < uiState.checklistItems.lastIndex) 8.dp else 0.dp
-                                )
-                            ) {
-                                TodoAccordionCard(
-                                    item = item,
-                                    isExpanded = item.entity.id in uiState.expandedTodoIds,
-                                    onCardClick = {
-                                        if (item.subtasks.isNotEmpty()) {
-                                            viewModel.toggleExpanded(item.entity.id)
-                                        } else {
-                                            onEditTodo(item.entity.id)
-                                        }
-                                    },
-                                    onToggleExpand = { viewModel.toggleExpanded(item.entity.id) },
-                                    onToggleParent = { viewModel.toggleTodoCompleted(item.entity) },
                                     onToggleSubtask = { subId -> viewModel.toggleSubtask(item.entity.id, subId) },
                                     onReorderSubtasks = { from, to -> viewModel.reorderSubtasks(item.entity.id, from, to) },
                                     onEditClick = { onEditTodo(item.entity.id) },
@@ -388,17 +369,40 @@ fun TodoScreen(
                                 items = uiState.completedItems,
                                 expanded = uiState.isCompletedSectionExpanded,
                                 expandedTodoIds = uiState.expandedTodoIds,
-                                topSpacing = if (hasAnyUncompleted) 14.dp else 4.dp,
+                                isSelectionMode = uiState.isSelectionMode,
+                                selectedTodoIds = uiState.selectedTodoIds,
+                                topSpacing = if (hasAnyUncompleted) 12.dp else 4.dp,
                                 onToggleSection = viewModel::toggleCompletedSection,
                                 onCardClick = { item ->
-                                    if (item.subtasks.isNotEmpty()) {
+                                    if (uiState.isSelectionMode) {
+                                        viewModel.toggleSelection(item.entity.id)
+                                    } else if (item.subtasks.isNotEmpty()) {
                                         viewModel.toggleExpanded(item.entity.id)
                                     } else {
                                         onEditTodo(item.entity.id)
                                     }
                                 },
-                                onToggleExpand = viewModel::toggleExpanded,
-                                onToggleParent = viewModel::toggleTodoCompleted,
+                                onLongPressItem = { item ->
+                                    if (!uiState.isSelectionMode) {
+                                        viewModel.enterSelectionMode(item.entity.id)
+                                    } else {
+                                        viewModel.toggleSelection(item.entity.id)
+                                    }
+                                },
+                                onToggleExpand = { id ->
+                                    if (uiState.isSelectionMode) {
+                                        viewModel.toggleSelection(id)
+                                    } else {
+                                        viewModel.toggleExpanded(id)
+                                    }
+                                },
+                                onToggleParent = { entity ->
+                                    if (uiState.isSelectionMode) {
+                                        viewModel.toggleSelection(entity.id)
+                                    } else {
+                                        viewModel.toggleTodoCompleted(entity)
+                                    }
+                                },
                                 onToggleSubtask = viewModel::toggleSubtask,
                                 onReorderSubtasks = viewModel::reorderSubtasks,
                                 onEditClick = onEditTodo,
@@ -467,6 +471,105 @@ fun TodoScreen(
                 }
             }
         }
+    }
+}
+
+/**
+ * 待办批量多选上下文顶栏（Google Keep 风格）：
+ * 左侧「× + 已选 N 项」，右侧「全选/全不选 + 删除胶囊」，多选态下仍可直接长按置顶/待完成卡片拖拽排序。
+ */
+@Composable
+private fun TodoSelectionTopBar(
+    selectedCount: Int,
+    allSelected: Boolean,
+    isScrolled: Boolean,
+    onClose: () -> Unit,
+    onToggleSelectAll: () -> Unit,
+    onDeleteSelected: () -> Unit
+) {
+    val motion = LocalNuntiaMotion.current
+    val dividerAlpha by animateFloatAsState(
+        targetValue = if (isScrolled) 0.65f else 0f,
+        animationSpec = tween(durationMillis = motion.screenFadeMs),
+        label = "selectionTopBarDivider"
+    )
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 56.dp)
+                .padding(start = 6.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onClose) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = "退出多选",
+                    tint = MaterialTheme.colorScheme.onBackground
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "已选 $selectedCount 项",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1
+                )
+                Text(
+                    text = "点选批量删除 · 长按可继续拖拽排序",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            TextButton(onClick = onToggleSelectAll) {
+                Text(
+                    text = if (allSelected) "全不选" else "全选",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+            Spacer(modifier = Modifier.width(4.dp))
+            val canDelete = selectedCount > 0
+            Surface(
+                onClick = onDeleteSelected,
+                enabled = canDelete,
+                shape = RoundedCornerShape(17.dp),
+                color = if (canDelete) StatusError else MaterialTheme.colorScheme.surfaceVariant
+            ) {
+                Row(
+                    modifier = Modifier
+                        .height(34.dp)
+                        .padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.DeleteOutline,
+                        contentDescription = null,
+                        tint = if (canDelete) Color.White else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = "删除",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (canDelete) Color.White else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                    )
+                }
+            }
+        }
+        HorizontalDivider(
+            thickness = 0.5.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = dividerAlpha)
+        )
     }
 }
 
@@ -540,14 +643,14 @@ private fun TodoSectionHeader(
     count: Int,
     accentColor: Color,
     isFirstSection: Boolean = false,
-    leadingIcon: androidx.compose.ui.graphics.vector.ImageVector? = null
+    leadingIcon: ImageVector? = null
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(
                 start = 6.dp,
-                top = if (isFirstSection) 4.dp else 14.dp,
+                top = if (isFirstSection) 2.dp else 12.dp,
                 bottom = 4.dp
             ),
         verticalAlignment = Alignment.CenterVertically,
@@ -579,16 +682,19 @@ private fun TodoSectionHeader(
 
 /**
  * 一体化「已完成归档收纳卡」（方案 2A）：将已完成顶栏与名下所有已完成待办包裹于同一 20dp 圆角卡片内，
- * 展开/收起统一遵循 LocalNuntiaMotion 顶部锚点丝滑垂直生长动画，彻底消除组件割裂与瞬闪。
+ * 展开/收起遵循 LocalNuntiaMotion 顶部锚点丝滑垂直生长动画；不可拖拽排序，但支持长按进入批量删除模式。
  */
 @Composable
 private fun CompletedTodoArchiveCard(
     items: List<TodoCardUiModel>,
     expanded: Boolean,
     expandedTodoIds: Set<Long>,
-    topSpacing: androidx.compose.ui.unit.Dp,
+    isSelectionMode: Boolean,
+    selectedTodoIds: Set<Long>,
+    topSpacing: Dp,
     onToggleSection: () -> Unit,
     onCardClick: (TodoCardUiModel) -> Unit,
+    onLongPressItem: (TodoCardUiModel) -> Unit,
     onToggleExpand: (Long) -> Unit,
     onToggleParent: (TodoItemEntity) -> Unit,
     onToggleSubtask: (Long, String) -> Unit,
@@ -651,7 +757,7 @@ private fun CompletedTodoArchiveCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable(onClick = onToggleSection)
-                    .padding(horizontal = 16.dp, vertical = 13.dp),
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -726,18 +832,31 @@ private fun CompletedTodoArchiveCard(
                                 modifier = Modifier.padding(horizontal = 16.dp)
                             )
                         }
-                        TodoCardBodyContent(
-                            item = item,
-                            isExpanded = item.entity.id in expandedTodoIds,
-                            isArchivedRow = true,
-                            onCardClick = { onCardClick(item) },
-                            onToggleExpand = { onToggleExpand(item.entity.id) },
-                            onToggleParent = { onToggleParent(item.entity) },
-                            onToggleSubtask = { subId -> onToggleSubtask(item.entity.id, subId) },
-                            onReorderSubtasks = { from, to -> onReorderSubtasks(item.entity.id, from, to) },
-                            onEditClick = { onEditClick(item.entity.id) },
-                            onMoreClick = { onMoreClick(item) }
-                        )
+                        val rowSelected = item.entity.id in selectedTodoIds
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(
+                                    if (rowSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                                    else Color.Transparent
+                                )
+                        ) {
+                            TodoCardBodyContent(
+                                item = item,
+                                isExpanded = !isSelectionMode && item.entity.id in expandedTodoIds,
+                                isArchivedRow = true,
+                                isSelectionMode = isSelectionMode,
+                                isSelected = rowSelected,
+                                onCardClick = { onCardClick(item) },
+                                onCardLongPress = { onLongPressItem(item) },
+                                onToggleExpand = { onToggleExpand(item.entity.id) },
+                                onToggleParent = { onToggleParent(item.entity) },
+                                onToggleSubtask = { subId -> onToggleSubtask(item.entity.id, subId) },
+                                onReorderSubtasks = { from, to -> onReorderSubtasks(item.entity.id, from, to) },
+                                onEditClick = { onEditClick(item.entity.id) },
+                                onMoreClick = { onMoreClick(item) }
+                            )
+                        }
                     }
                 }
             }
@@ -746,12 +865,15 @@ private fun CompletedTodoArchiveCard(
 }
 
 /**
- * 支持点击平滑展开/折叠子任务的待办卡片（方案 B 精修版）。
+ * 支持点击平滑展开/折叠子任务、长按拖拽排序与多选高亮的待办卡片。
  */
 @Composable
 private fun TodoAccordionCard(
     item: TodoCardUiModel,
     isExpanded: Boolean,
+    isSelectionMode: Boolean,
+    isSelected: Boolean,
+    isDragging: Boolean,
     onCardClick: () -> Unit,
     onToggleExpand: () -> Unit,
     onToggleParent: () -> Unit,
@@ -760,15 +882,20 @@ private fun TodoAccordionCard(
     onEditClick: () -> Unit,
     onMoreClick: () -> Unit
 ) {
-    val cardBorder = if (item.isOverdue) {
-        BorderStroke(1.dp, StatusError.copy(alpha = 0.35f))
-    } else {
-        null
+    val cardColor = when {
+        isSelected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+        else -> MaterialTheme.colorScheme.surface
+    }
+    val cardBorder = when {
+        isDragging -> null // 拖拽期由外层 NuntiaReorderableSubtaskList 统一渲染主色描边与投影
+        isSelected -> BorderStroke(1.4.dp, MaterialTheme.colorScheme.primary)
+        item.isOverdue -> BorderStroke(1.dp, StatusError.copy(alpha = 0.35f))
+        else -> null
     }
 
     Surface(
         shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surface,
+        color = cardColor,
         border = cardBorder,
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -776,7 +903,10 @@ private fun TodoAccordionCard(
             item = item,
             isExpanded = isExpanded,
             isArchivedRow = false,
+            isSelectionMode = isSelectionMode,
+            isSelected = isSelected,
             onCardClick = onCardClick,
+            onCardLongPress = null,
             onToggleExpand = onToggleExpand,
             onToggleParent = onToggleParent,
             onToggleSubtask = onToggleSubtask,
@@ -787,12 +917,16 @@ private fun TodoAccordionCard(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TodoCardBodyContent(
     item: TodoCardUiModel,
     isExpanded: Boolean,
     isArchivedRow: Boolean,
+    isSelectionMode: Boolean,
+    isSelected: Boolean,
     onCardClick: () -> Unit,
+    onCardLongPress: (() -> Unit)?,
     onToggleExpand: () -> Unit,
     onToggleParent: () -> Unit,
     onToggleSubtask: (String) -> Unit,
@@ -801,6 +935,7 @@ private fun TodoCardBodyContent(
     onMoreClick: () -> Unit
 ) {
     val todo = item.entity
+    val view = LocalView.current
     val motion = LocalNuntiaMotion.current
     val expandMs = motion.screenSlideMs.coerceAtLeast(0)
     val fadeMs = motion.screenFadeMs.coerceAtLeast(0)
@@ -811,34 +946,49 @@ private fun TodoCardBodyContent(
         label = "subtaskChevron_${todo.id}"
     )
 
+    val rowClickModifier = if (onCardLongPress != null) {
+        Modifier.combinedClickable(
+            onClick = onCardClick,
+            onLongClick = {
+                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                onCardLongPress()
+            }
+        )
+    } else {
+        Modifier.clickable(onClick = onCardClick)
+    }
+
     Column(modifier = Modifier.fillMaxWidth()) {
-        // 主卡片头部行：左侧大热区完成勾选框 + 中间标题与时间/模式信息 + 右侧子任务折叠胶囊与更多菜单
+        // 主卡片头部行：左侧大热区勾选框（多选态自动切为批量方形框）+ 标题与时间徽章 + 子任务胶囊与更多菜单
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onCardClick)
-                .padding(start = 8.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
+                .then(rowClickModifier)
+                .padding(start = 8.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // 独立 44dp 触控热区的圆形勾选框，防止点选完成时误触发卡片展开
             Box(
                 modifier = Modifier
-                    .size(44.dp)
+                    .size(42.dp)
                     .clip(CircleShape)
                     .clickable(onClick = onToggleParent),
                 contentAlignment = Alignment.Center
             ) {
-                TodoRoundCheckbox(
-                    checked = todo.isCompleted,
-                    isOverdue = item.isOverdue
-                )
+                if (isSelectionMode) {
+                    TodoBatchSelectionCheckbox(selected = isSelected)
+                } else {
+                    TodoRoundCheckbox(
+                        checked = todo.isCompleted,
+                        isOverdue = item.isOverdue
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.width(4.dp))
 
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(5.dp)
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
                     text = todo.title,
@@ -872,7 +1022,7 @@ private fun TodoCardBodyContent(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))
                                 .background(badgeBg)
-                                .padding(horizontal = 7.dp, vertical = 3.dp),
+                                .padding(horizontal = 7.dp, vertical = 2.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
@@ -897,7 +1047,7 @@ private fun TodoCardBodyContent(
                         }
                     } else {
                         Text(
-                            text = if (item.totalSubtaskCount > 0) "纯核对清单" else "随时待办",
+                            text = if (item.totalSubtaskCount > 0) "纯核对清单" else "随时清单",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -941,27 +1091,33 @@ private fun TodoCardBodyContent(
                         fontWeight = FontWeight.SemiBold,
                         color = pillFg
                     )
-                    Icon(
-                        imageVector = Icons.Rounded.ExpandMore,
-                        contentDescription = if (isExpanded) "收起子任务" else "展开子任务",
-                        tint = pillFg,
-                        modifier = Modifier
-                            .size(15.dp)
-                            .rotate(chevronRotation)
-                    )
+                    if (!isSelectionMode) {
+                        Icon(
+                            imageVector = Icons.Rounded.ExpandMore,
+                            contentDescription = if (isExpanded) "收起子任务" else "展开子任务",
+                            tint = pillFg,
+                            modifier = Modifier
+                                .size(15.dp)
+                                .rotate(chevronRotation)
+                        )
+                    }
                 }
-                Spacer(modifier = Modifier.width(2.dp))
+                if (!isSelectionMode) {
+                    Spacer(modifier = Modifier.width(2.dp))
+                }
             }
 
-            IconButton(
-                onClick = onMoreClick,
-                modifier = Modifier.size(34.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.MoreHoriz,
-                    contentDescription = "更多操作",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            if (!isSelectionMode) {
+                IconButton(
+                    onClick = onMoreClick,
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.MoreHoriz,
+                        contentDescription = "更多操作",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
 
@@ -1139,6 +1295,38 @@ private fun TodoRoundCheckbox(
                 contentDescription = "已完成",
                 tint = Color.White,
                 modifier = Modifier.size(15.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun TodoBatchSelectionCheckbox(
+    selected: Boolean
+) {
+    Box(
+        modifier = Modifier
+            .size(22.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .then(
+                if (selected) {
+                    Modifier.background(MaterialTheme.colorScheme.primary)
+                } else {
+                    Modifier.border(
+                        width = 1.8.dp,
+                        color = MaterialTheme.colorScheme.outline,
+                        shape = RoundedCornerShape(6.dp)
+                    )
+                }
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        if (selected) {
+            Icon(
+                imageVector = Icons.Rounded.Check,
+                contentDescription = "已选中",
+                tint = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.size(14.dp)
             )
         }
     }

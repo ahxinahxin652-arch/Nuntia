@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -23,6 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -39,6 +41,15 @@ import androidx.compose.ui.zIndex
 import com.ahxin.nuntia.ui.theme.AnimationLevel
 import com.ahxin.nuntia.ui.theme.LocalNuntiaMotion
 import kotlin.math.hypot
+
+/**
+ * 嵌套拖拽手势仲裁器：当内层子任务列表响应按下事件时标记占用，防止外层待办卡片列表误抢占子任务长按拖拽。
+ */
+internal class NestedDragGuard {
+    var childPointerActive: Boolean = false
+}
+
+internal val LocalNestedDragGuard = staticCompositionLocalOf<NestedDragGuard?> { null }
 
 /**
  * 纯 Kotlin 列表重排工具函数，供 UI 拖拽落位与数据仓库持久化统一复用。
@@ -103,13 +114,14 @@ internal fun hitTestRowIndex(
 }
 
 /**
- * 全应用统一可复用「无手柄长按浮起拖拽排序」子任务列表组件（方案 B）。
+ * 全应用统一可复用「无手柄长按浮起拖拽排序 + 可选长按原地松手多选」列表组件（方案 B / Google Keep 增强版 M1）。
  *
- * @description 同时服务于「待办 Tab 展开子任务区」与「待办编辑页子任务录入区」：
- * 1. 保持子任务行零额外手柄图标的极致简洁外观；
- * 2. 长按任意子任务行约 260ms 即触发 `LONG_PRESS` 震动与柔和浮起（1.025x + 阴影 + 主色微描边），并自动收起软键盘；
- * 3. 拖拽时实时根据各行实测高度计算换位并触发 `CLOCK_TICK` 轻震，相邻行平滑弹簧让位；普通点击与上下滑屏零手势冲突；
- * 4. 松手统一回调 `onReorder(fromIndex, toIndex)` 并消费抬起事件，彻底杜绝落位误触发勾选。
+ * @description 同时服务于「待办 Tab 置顶/待完成卡片组」、「待办 Tab 展开子任务区」与「待办编辑页子任务录入区」：
+ * 1. 保持列表行零额外手柄图标的极致简洁外观；
+ * 2. 长按任意条目约 260ms 即触发 `LONG_PRESS` 震动与柔和浮起（1.025x + 投影 + 主色微描边），并自动收起软键盘；
+ * 3. 若不松手直接上下拖动，实时根据各行实测高度计算换位并触发 `CLOCK_TICK` 轻震，相邻项弹簧平滑让位，松手回调 `onReorder`；
+ * 4. 若提供 `onLongPressReleaseWithoutDrag` 且长按触发后原地松手未拖动，触发该回调（用于 Google Keep 式进入批量多选态），且多选态下仍可随时长按拖动排序；
+ * 5. 内置 `LocalNestedDragGuard` 嵌套手势仲裁，确保展开的子任务长按拖拽绝不被外层待办卡片拖拽误抢占。
  * @author Ahxin
  * @date 2026-12-24
  */
@@ -123,18 +135,22 @@ fun <T> NuntiaReorderableSubtaskList(
     itemShape: Shape = RoundedCornerShape(13.dp),
     enabled: Boolean = true,
     longPressThresholdMs: Long = 260L,
+    onLongPressReleaseWithoutDrag: ((item: T) -> Unit)? = null,
     itemContent: @Composable (item: T, isDragging: Boolean) -> Unit
 ) {
     val view = LocalView.current
     val density = LocalDensity.current
     val motion = LocalNuntiaMotion.current
     val inputController = LocalNuntiaInputController.current
+    val parentGuard = LocalNestedDragGuard.current
+    val ownChildGuard = remember { NestedDragGuard() }
 
     val spacingPx = with(density) { spacing.toPx() }
     val elevationPx = with(density) { 8.dp.toPx() }
 
     val latestItems by rememberUpdatedState(items)
     val latestOnReorder by rememberUpdatedState(onReorder)
+    val latestOnLongPressNoDrag by rememberUpdatedState(onLongPressReleaseWithoutDrag)
     val latestInputController by rememberUpdatedState(inputController)
 
     val measuredHeights = remember { mutableStateMapOf<Int, Float>() }
@@ -143,184 +159,219 @@ fun <T> NuntiaReorderableSubtaskList(
     var targetIndex by remember { mutableStateOf<Int?>(null) }
     var dragDeltaY by remember { mutableFloatStateOf(0f) }
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .pointerInput(enabled, spacingPx, longPressThresholdMs) {
-                if (!enabled) return@pointerInput
-                val touchSlop = viewConfiguration.touchSlop
+    // 允许触发长按的条件：可以拖拽（>=2项）或者支持原地松手回调（例如单条待办长按进入多选）
+    val gestureActive = enabled || onLongPressReleaseWithoutDrag != null
 
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    val currentList = latestItems
-                    if (currentList.size <= 1) return@awaitEachGesture
+    CompositionLocalProvider(LocalNestedDragGuard provides ownChildGuard) {
+        Column(
+            modifier = modifier
+                .fillMaxWidth()
+                .pointerInput(gestureActive, enabled, spacingPx, longPressThresholdMs) {
+                    if (!gestureActive) return@pointerInput
+                    val touchSlop = viewConfiguration.touchSlop
 
-                    val heightsSnapshot = List(currentList.size) { idx ->
-                        measuredHeights[idx] ?: with(density) { 46.dp.toPx() }
-                    }
-                    val hitIdx = hitTestRowIndex(down.position.y, heightsSnapshot, spacingPx)
-                        ?: return@awaitEachGesture
+                    awaitEachGesture {
+                        val down = awaitFirstDown(
+                            requireUnconsumed = false,
+                            pass = PointerEventPass.Main
+                        )
+                        // 若本次按下已被内层嵌套列表（如展开的子任务列表）认领，外层立即让出
+                        if (ownChildGuard.childPointerActive) {
+                            return@awaitEachGesture
+                        }
+                        val currentList = latestItems
+                        if (currentList.isEmpty()) return@awaitEachGesture
+                        val canDragNow = enabled && currentList.size > 1
+                        val hasLongPressTap = latestOnLongPressNoDrag != null
+                        if (!canDragNow && !hasLongPressTap) return@awaitEachGesture
 
-                    pressingIndex = hitIdx
-                    var cancelledBeforeLongPress = false
-
-                    // 等待 260ms 静止按住；若期间提前抬手或移动超 touchSlop，立刻让给普通点击/外层列表滚动
-                    val timedOut = withTimeoutOrNull(longPressThresholdMs) {
-                        while (true) {
-                            val event = awaitPointerEvent(PointerEventPass.Main)
-                            val tracked = event.changes.firstOrNull { it.id == down.id }
-                            if (tracked == null || !tracked.pressed) {
-                                cancelledBeforeLongPress = true
-                                break
+                        // 通知外层父级列表：内层已接管本次触摸
+                        parentGuard?.childPointerActive = true
+                        try {
+                            val heightsSnapshot = List(currentList.size) { idx ->
+                                measuredHeights[idx] ?: with(density) { 46.dp.toPx() }
                             }
-                            val moved = hypot(
-                                tracked.position.x - down.position.x,
-                                tracked.position.y - down.position.y
+                            val hitIdx = hitTestRowIndex(down.position.y, heightsSnapshot, spacingPx)
+                                ?: return@awaitEachGesture
+
+                            pressingIndex = hitIdx
+                            var cancelledBeforeLongPress = false
+
+                            val timedOut = withTimeoutOrNull(longPressThresholdMs) {
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Main)
+                                    if (ownChildGuard.childPointerActive) {
+                                        cancelledBeforeLongPress = true
+                                        break
+                                    }
+                                    val tracked = event.changes.firstOrNull { it.id == down.id }
+                                    if (tracked == null || !tracked.pressed) {
+                                        cancelledBeforeLongPress = true
+                                        break
+                                    }
+                                    val moved = hypot(
+                                        tracked.position.x - down.position.x,
+                                        tracked.position.y - down.position.y
+                                    )
+                                    if (moved > touchSlop) {
+                                        cancelledBeforeLongPress = true
+                                        break
+                                    }
+                                }
+                            }
+
+                            pressingIndex = null
+                            if (timedOut != null || cancelledBeforeLongPress || ownChildGuard.childPointerActive) {
+                                return@awaitEachGesture
+                            }
+
+                            // 达到长按阈值：立即收起软键盘、震动并浮起该条目
+                            latestInputController?.dismissKeyboard()
+                            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                            draggingIndex = hitIdx
+                            targetIndex = hitIdx
+                            dragDeltaY = 0f
+
+                            var startTop = 0f
+                            var totalHeight = 0f
+                            for (i in heightsSnapshot.indices) {
+                                if (i == hitIdx) startTop = totalHeight
+                                totalHeight += heightsSnapshot[i] + if (i < heightsSnapshot.lastIndex) spacingPx else 0f
+                            }
+                            val draggedHeight = heightsSnapshot[hitIdx]
+                            val minDeltaY = -startTop - spacingPx * 0.5f
+                            val maxDeltaY = (totalHeight - startTop - draggedHeight) + spacingPx * 0.5f
+
+                            var currentTarget = hitIdx
+                            var movedBeyondDragThreshold = false
+
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                val tracked = event.changes.firstOrNull { it.id == down.id }
+                                if (tracked == null || !tracked.pressed) {
+                                    tracked?.consume()
+                                    break
+                                }
+                                val dy = tracked.positionChange().y
+                                tracked.consume()
+
+                                if (!canDragNow) continue
+
+                                val nextRawDelta = (dragDeltaY + dy).coerceIn(minDeltaY, maxDeltaY)
+                                if (!movedBeyondDragThreshold && kotlin.math.abs(nextRawDelta) > touchSlop * 0.65f) {
+                                    movedBeyondDragThreshold = true
+                                }
+                                dragDeltaY = nextRawDelta
+
+                                val nextTarget = computeDragTargetIndex(
+                                    startIndex = hitIdx,
+                                    dragOffsetY = dragDeltaY,
+                                    itemHeightsPx = heightsSnapshot,
+                                    spacingPx = spacingPx
+                                )
+                                if (nextTarget != currentTarget) {
+                                    currentTarget = nextTarget
+                                    targetIndex = nextTarget
+                                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                }
+                            }
+
+                            val finalFrom = hitIdx
+                            val finalTo = currentTarget
+                            val hitItem = currentList.getOrNull(hitIdx)
+                            draggingIndex = null
+                            targetIndex = null
+                            dragDeltaY = 0f
+
+                            if (canDragNow && finalFrom != finalTo) {
+                                latestOnReorder(finalFrom, finalTo)
+                            } else if (!movedBeyondDragThreshold && hitItem != null) {
+                                latestOnLongPressNoDrag?.invoke(hitItem)
+                            }
+                        } finally {
+                            pressingIndex = null
+                            parentGuard?.childPointerActive = false
+                        }
+                    }
+                },
+            verticalArrangement = Arrangement.spacedBy(spacing)
+        ) {
+            val activeFrom = draggingIndex
+            val activeTo = targetIndex
+            val draggedStepPx = if (activeFrom != null) {
+                (measuredHeights[activeFrom] ?: with(density) { 46.dp.toPx() }) + spacingPx
+            } else {
+                0f
+            }
+
+            items.forEachIndexed { index, item ->
+                key(itemKey(item)) {
+                    val isDragged = activeFrom == index
+                    val isPressing = pressingIndex == index && activeFrom == null
+
+                    val rawShiftPx = when {
+                        activeFrom == null || activeTo == null || isDragged -> 0f
+                        activeFrom < activeTo && index in (activeFrom + 1)..activeTo -> -draggedStepPx
+                        activeFrom > activeTo && index in activeTo until activeFrom -> draggedStepPx
+                        else -> 0f
+                    }
+
+                    val animatedShiftPx by animateFloatAsState(
+                        targetValue = rawShiftPx,
+                        animationSpec = if (motion.level == AnimationLevel.NONE) {
+                            tween(0)
+                        } else {
+                            spring(
+                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                stiffness = Spring.StiffnessMediumLow
                             )
-                            if (moved > touchSlop) {
-                                cancelledBeforeLongPress = true
-                                break
+                        },
+                        label = "reorderShift_$index"
+                    )
+
+                    val animatedScale by animateFloatAsState(
+                        targetValue = if (isDragged) 1.025f else 1f,
+                        animationSpec = if (motion.level == AnimationLevel.NONE) {
+                            tween(0)
+                        } else {
+                            tween(durationMillis = motion.screenFadeMs.coerceAtLeast(80))
+                        },
+                        label = "reorderScale_$index"
+                    )
+
+                    val borderColor = when {
+                        isDragged -> MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
+                        isPressing -> MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+                        else -> Color.Transparent
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .zIndex(if (isDragged) 10f else 0f)
+                            .onGloballyPositioned { coords ->
+                                measuredHeights[index] = coords.size.height.toFloat()
                             }
-                        }
-                    }
-
-                    pressingIndex = null
-                    // 若未超时（即提前抬手或已滑动），直接退出不拦截
-                    if (timedOut != null || cancelledBeforeLongPress) {
-                        return@awaitEachGesture
-                    }
-
-                    // 达到长按阈值：激活拖拽、收起键盘并触发抓起震动
-                    latestInputController?.dismissKeyboard()
-                    view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                    draggingIndex = hitIdx
-                    targetIndex = hitIdx
-                    dragDeltaY = 0f
-
-                    // 计算列表允许拖拽的上下边界，防止拖出容器
-                    var startTop = 0f
-                    var totalHeight = 0f
-                    for (i in heightsSnapshot.indices) {
-                        if (i == hitIdx) startTop = totalHeight
-                        totalHeight += heightsSnapshot[i] + if (i < heightsSnapshot.lastIndex) spacingPx else 0f
-                    }
-                    val draggedHeight = heightsSnapshot[hitIdx]
-                    val minDeltaY = -startTop - spacingPx * 0.5f
-                    val maxDeltaY = (totalHeight - startTop - draggedHeight) + spacingPx * 0.5f
-
-                    var currentTarget = hitIdx
-                    while (true) {
-                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                        val tracked = event.changes.firstOrNull { it.id == down.id }
-                        if (tracked == null || !tracked.pressed) {
-                            tracked?.consume()
-                            break
-                        }
-                        val dy = tracked.positionChange().y
-                        tracked.consume()
-                        dragDeltaY = (dragDeltaY + dy).coerceIn(minDeltaY, maxDeltaY)
-
-                        val nextTarget = computeDragTargetIndex(
-                            startIndex = hitIdx,
-                            dragOffsetY = dragDeltaY,
-                            itemHeightsPx = heightsSnapshot,
-                            spacingPx = spacingPx
-                        )
-                        if (nextTarget != currentTarget) {
-                            currentTarget = nextTarget
-                            targetIndex = nextTarget
-                            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                        }
-                    }
-
-                    val finalFrom = hitIdx
-                    val finalTo = currentTarget
-                    draggingIndex = null
-                    targetIndex = null
-                    dragDeltaY = 0f
-
-                    if (finalFrom != finalTo) {
-                        latestOnReorder(finalFrom, finalTo)
-                    }
-                }
-            },
-        verticalArrangement = Arrangement.spacedBy(spacing)
-    ) {
-        val activeFrom = draggingIndex
-        val activeTo = targetIndex
-        val draggedStepPx = if (activeFrom != null) {
-            (measuredHeights[activeFrom] ?: with(density) { 46.dp.toPx() }) + spacingPx
-        } else {
-            0f
-        }
-
-        items.forEachIndexed { index, item ->
-            key(itemKey(item)) {
-                val isDragged = activeFrom == index
-                val isPressing = pressingIndex == index && activeFrom == null
-
-                val rawShiftPx = when {
-                    activeFrom == null || activeTo == null || isDragged -> 0f
-                    activeFrom < activeTo && index in (activeFrom + 1)..activeTo -> -draggedStepPx
-                    activeFrom > activeTo && index in activeTo until activeFrom -> draggedStepPx
-                    else -> 0f
-                }
-
-                val animatedShiftPx by animateFloatAsState(
-                    targetValue = rawShiftPx,
-                    animationSpec = if (motion.level == AnimationLevel.NONE) {
-                        tween(0)
-                    } else {
-                        spring(
-                            dampingRatio = Spring.DampingRatioNoBouncy,
-                            stiffness = Spring.StiffnessMediumLow
-                        )
-                    },
-                    label = "subtaskShift_$index"
-                )
-
-                val animatedScale by animateFloatAsState(
-                    targetValue = if (isDragged) 1.025f else 1f,
-                    animationSpec = if (motion.level == AnimationLevel.NONE) {
-                        tween(0)
-                    } else {
-                        tween(durationMillis = motion.screenFadeMs.coerceAtLeast(80))
-                    },
-                    label = "subtaskScale_$index"
-                )
-
-                val borderColor = when {
-                    isDragged -> MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
-                    isPressing -> MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
-                    else -> Color.Transparent
-                }
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .zIndex(if (isDragged) 10f else 0f)
-                        .onGloballyPositioned { coords ->
-                            measuredHeights[index] = coords.size.height.toFloat()
-                        }
-                        .graphicsLayer {
-                            translationY = when {
-                                isDragged -> dragDeltaY
-                                activeFrom == null -> 0f
-                                else -> animatedShiftPx
+                            .graphicsLayer {
+                                translationY = when {
+                                    isDragged -> dragDeltaY
+                                    activeFrom == null -> 0f
+                                    else -> animatedShiftPx
+                                }
+                                scaleX = animatedScale
+                                scaleY = animatedScale
+                                shadowElevation = if (isDragged) elevationPx else 0f
+                                shape = itemShape
+                                clip = false
                             }
-                            scaleX = animatedScale
-                            scaleY = animatedScale
-                            shadowElevation = if (isDragged) elevationPx else 0f
-                            shape = itemShape
-                            clip = false
-                        }
-                        .border(
-                            width = if (isDragged || isPressing) 1.4.dp else 0.dp,
-                            color = borderColor,
-                            shape = itemShape
-                        )
-                ) {
-                    itemContent(item, isDragged)
+                            .border(
+                                width = if (isDragged || isPressing) 1.4.dp else 0.dp,
+                                color = borderColor,
+                                shape = itemShape
+                            )
+                    ) {
+                        itemContent(item, isDragged)
+                    }
                 }
             }
         }

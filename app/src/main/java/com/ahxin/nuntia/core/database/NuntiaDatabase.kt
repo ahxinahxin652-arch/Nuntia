@@ -19,7 +19,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ReminderLogEntity::class,
         TodoItemEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 @TypeConverters(NuntiaConverters::class)
@@ -92,6 +92,15 @@ abstract class NuntiaDatabase : RoomDatabase() {
         val MIGRATION_3_4 = object : Migration(3, 4) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `todo_items` ADD COLUMN `is_pinned` INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        /**
+         * v4 -> v5：为 todo_items 新增 pinned_at 置顶时间戳列，支持置顶分组默认按后置顶在上排序（无损升级）。
+         */
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `todo_items` ADD COLUMN `pinned_at` INTEGER")
             }
         }
     }

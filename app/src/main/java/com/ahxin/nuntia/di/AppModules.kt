@@ -61,7 +61,8 @@ val dataModule = module {
             .addMigrations(
                 NuntiaDatabase.MIGRATION_1_2,
                 NuntiaDatabase.MIGRATION_2_3,
-                NuntiaDatabase.MIGRATION_3_4
+                NuntiaDatabase.MIGRATION_3_4,
+                NuntiaDatabase.MIGRATION_4_5
             )
             .build()
     }

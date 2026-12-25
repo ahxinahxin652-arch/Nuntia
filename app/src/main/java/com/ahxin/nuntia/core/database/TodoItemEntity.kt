@@ -113,6 +113,9 @@ data class TodoItemEntity(
     @ColumnInfo(name = "is_pinned", defaultValue = "0")
     val isPinned: Boolean = false,
 
+    @ColumnInfo(name = "pinned_at")
+    val pinnedAt: Long? = null,
+
     @ColumnInfo(name = "sort_order")
     val sortOrder: Int = 0,
 

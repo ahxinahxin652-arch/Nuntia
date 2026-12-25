@@ -58,9 +58,14 @@ interface TodoDao {
     )
 
     @Query(
-        "UPDATE todo_items SET is_pinned = :isPinned, updated_at = :updatedAt WHERE id = :id"
+        "UPDATE todo_items SET is_pinned = :isPinned, pinned_at = :pinnedAt, sort_order = :sortOrder, updated_at = :updatedAt WHERE id = :id"
     )
-    suspend fun updatePinned(id: Long, isPinned: Boolean, updatedAt: Long)
+    suspend fun updatePinned(id: Long, isPinned: Boolean, pinnedAt: Long?, sortOrder: Int, updatedAt: Long)
+
+    @Query(
+        "UPDATE todo_items SET sort_order = :sortOrder, updated_at = :updatedAt WHERE id = :id"
+    )
+    suspend fun updateSortOrder(id: Long, sortOrder: Int, updatedAt: Long)
 
     @Query(
         "UPDATE todo_items SET subtasks_json = :subtasksJson, updated_at = :updatedAt WHERE id = :id"
@@ -71,6 +76,16 @@ interface TodoDao {
         "UPDATE todo_items SET is_deleted = 1, updated_at = :updatedAt WHERE id = :id"
     )
     suspend fun softDelete(id: Long, updatedAt: Long)
+
+    @Query(
+        "UPDATE todo_items SET is_deleted = 1, updated_at = :updatedAt WHERE id IN (:ids)"
+    )
+    suspend fun softDeleteByIds(ids: List<Long>, updatedAt: Long)
+
+    @Query(
+        "UPDATE todo_items SET is_deleted = 0, updated_at = :updatedAt WHERE id IN (:ids)"
+    )
+    suspend fun restoreDeletedByIds(ids: List<Long>, updatedAt: Long)
 
     @Query(
         "SELECT DISTINCT audio_uri FROM todo_items WHERE is_deleted = 0 AND audio_type = 'CUSTOM_FILE' AND audio_uri IS NOT NULL"

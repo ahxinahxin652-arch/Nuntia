@@ -8,6 +8,7 @@ import com.ahxin.nuntia.core.database.TodoRepository
 import com.ahxin.nuntia.core.database.TodoSubtask
 import com.ahxin.nuntia.core.scheduler.AlarmRescheduler
 import com.ahxin.nuntia.ui.components.formatTwelveHourTime
+import com.ahxin.nuntia.ui.components.reorderList
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -37,14 +38,11 @@ enum class TodoFilter(val label: String) {
 }
 
 /**
- * 待办列表时间紧迫度分组枚举。
+ * 待办列表极简三分组枚举（置顶 / 待完成 / 已完成）。
  */
 enum class TodoSectionBucket(val title: String) {
-    PINNED("已置顶"),
-    OVERDUE("已逾期"),
-    TODAY("今天"),
-    UPCOMING("即将到来"),
-    CHECKLIST("随时清单"),
+    PINNED("置顶"),
+    PENDING("待完成"),
     COMPLETED("已完成")
 }
 
@@ -62,27 +60,38 @@ data class TodoCardUiModel(
 )
 
 /**
+ * 撤销动作类型：支持「完成撤销」与「批量删除撤销」两类快照恢复。
+ */
+enum class TodoUndoKind {
+    NONE,
+    COMPLETION,
+    BATCH_DELETE
+}
+
+/**
  * 待办操作反馈（支持「撤销」快照恢复）。
  */
 data class TodoSnackbarEvent(
     val message: String,
-    val withUndo: Boolean = false
-)
+    val undoKind: TodoUndoKind = TodoUndoKind.NONE
+) {
+    val withUndo: Boolean get() = undoKind != TodoUndoKind.NONE
+}
 
 /**
- * 待办清单主页聚合 UI 状态。
+ * 待办清单主页聚合 UI 状态（极简三分组 + 多选批量管理）。
  */
 data class TodoListUiState(
     val isLoading: Boolean = true,
     val filter: TodoFilter = TodoFilter.ALL,
     val pinnedItems: List<TodoCardUiModel> = emptyList(),
-    val overdueItems: List<TodoCardUiModel> = emptyList(),
-    val todayItems: List<TodoCardUiModel> = emptyList(),
-    val upcomingItems: List<TodoCardUiModel> = emptyList(),
-    val checklistItems: List<TodoCardUiModel> = emptyList(),
+    val pendingItems: List<TodoCardUiModel> = emptyList(),
     val completedItems: List<TodoCardUiModel> = emptyList(),
     val expandedTodoIds: Set<Long> = emptySet(),
     val isCompletedSectionExpanded: Boolean = false,
+    val isSelectionMode: Boolean = false,
+    val selectedTodoIds: Set<Long> = emptySet(),
+    val totalSelectableCount: Int = 0,
     val totalUncompletedCount: Int = 0,
     val overdueCount: Int = 0,
     val todayCount: Int = 0,
@@ -91,23 +100,22 @@ data class TodoListUiState(
 ) {
     val hasAnyActiveOrCompletedInFilter: Boolean
         get() = pinnedItems.isNotEmpty() ||
-            overdueItems.isNotEmpty() ||
-            todayItems.isNotEmpty() ||
-            upcomingItems.isNotEmpty() ||
-            checklistItems.isNotEmpty() ||
+            pendingItems.isNotEmpty() ||
             (filter == TodoFilter.ALL && completedItems.isNotEmpty())
 }
 
 private data class LocalViewSelectionState(
     val filter: TodoFilter = TodoFilter.ALL,
     val expandedTodoIds: Set<Long> = emptySet(),
-    val completedExpanded: Boolean = false
+    val completedExpanded: Boolean = false,
+    val isSelectionMode: Boolean = false,
+    val selectedTodoIds: Set<Long> = emptySet()
 )
 
 /**
  * 待办事项列表页 ViewModel。
  *
- * @description 负责驱动按时间紧迫度（已逾期 / 今天 / 即将到来 / 随时清单 / 已完成）分组的待办列表、子任务手风琴展开状态保持、父项一键全完成与子任务全满自动归入已完成，以及基于实体快照的一键撤销恢复。
+ * @description 驱动极简三分组（置顶 / 待完成 / 已完成）待办列表与方案 S1 排序（有提醒按提醒时间升序优先，随时清单按创建时间倒序沉底）、组内长按拖拽排序持久化、Google Keep 风格长按多选批量删除（多选态下仍可随时拖拽排序）以及基于快照的一键撤销恢复。
  * @author Ahxin
  * @date 2026-12-22
  */
@@ -128,7 +136,10 @@ class TodoViewModel(
     val snackbarEvents: Flow<TodoSnackbarEvent> = snackbarChannel.receiveAsFlow()
 
     @Volatile
-    private var lastUndoSnapshot: TodoItemEntity? = null
+    private var lastCompletionUndoSnapshot: TodoItemEntity? = null
+
+    @Volatile
+    private var lastBatchDeleteSnapshots: List<TodoItemEntity> = emptyList()
 
     @Volatile
     private var latestActiveTodos: List<TodoItemEntity> = emptyList()
@@ -153,85 +164,63 @@ class TodoViewModel(
         val zone = clock.currentZoneId()
         val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
 
-        val mapped = todos.map { entity -> mapToCardUiModel(entity, now, zone, today) }
+        val sortedPinnedEntities = TodoListSorter.sortPinned(
+            todos.filter { !it.isCompleted && it.isPinned }
+        )
+        val sortedPendingEntities = TodoListSorter.sortPendingS1(
+            todos.filter { !it.isCompleted && !it.isPinned }
+        )
+        val sortedCompletedEntities = TodoListSorter.sortCompleted(
+            todos.filter { it.isCompleted }
+        )
 
-        val allPinned = mapped
-            .filter { it.bucket == TodoSectionBucket.PINNED }
-            .sortedWith(
-                compareBy<TodoCardUiModel> { !it.isOverdue }
-                    .thenBy { it.entity.reminderAt ?: Long.MAX_VALUE }
-                    .thenByDescending { it.entity.updatedAt }
-            )
-        val allOverdue = mapped
-            .filter { it.bucket == TodoSectionBucket.OVERDUE }
-            .sortedBy { it.entity.reminderAt ?: Long.MAX_VALUE }
-        val allToday = mapped
-            .filter { it.bucket == TodoSectionBucket.TODAY }
-            .sortedBy { it.entity.reminderAt ?: Long.MAX_VALUE }
-        val allUpcoming = mapped
-            .filter { it.bucket == TodoSectionBucket.UPCOMING }
-            .sortedBy { it.entity.reminderAt ?: Long.MAX_VALUE }
-        val allChecklist = mapped
-            .filter { it.bucket == TodoSectionBucket.CHECKLIST }
-            .sortedByDescending { it.entity.createdAt }
-        val allCompleted = mapped
-            .filter { it.bucket == TodoSectionBucket.COMPLETED }
-            .sortedByDescending { it.entity.completedAt ?: it.entity.updatedAt }
+        val allPinned = sortedPinnedEntities.map { mapToCardUiModel(it, TodoSectionBucket.PINNED, now, zone, today) }
+        val allPending = sortedPendingEntities.map { mapToCardUiModel(it, TodoSectionBucket.PENDING, now, zone, today) }
+        val allCompleted = sortedCompletedEntities.map { mapToCardUiModel(it, TodoSectionBucket.COMPLETED, now, zone, today) }
+
+        val allUncompleted = allPinned + allPending
+        val overdueCount = allUncompleted.count { it.isOverdue }
+        val todayCount = allUncompleted.count { isTodayFuture(it, zone, today) }
+        val checklistCount = allUncompleted.count { it.entity.reminderAt == null }
 
         val earliestFuture = todos
             .filter { !it.isCompleted && it.reminderAt != null && it.reminderAt >= now }
             .minOfOrNull { it.reminderAt!! }
         val earliestCountdown = earliestFuture?.let { formatFutureCountdown(it - now) }
 
-        val pinnedOverdue = allPinned.filter { it.isOverdue }
-        val pinnedToday = allPinned.filter { item ->
-            val ts = item.entity.reminderAt
-            ts != null && !item.isOverdue && Instant.ofEpochMilli(ts).atZone(zone).toLocalDate() == today
+        fun matchesFilter(item: TodoCardUiModel): Boolean = when (sel.filter) {
+            TodoFilter.ALL -> true
+            TodoFilter.OVERDUE -> item.isOverdue
+            TodoFilter.TODAY -> isTodayFuture(item, zone, today)
+            TodoFilter.CHECKLIST -> item.entity.reminderAt == null
         }
-        val pinnedChecklist = allPinned.filter { it.entity.reminderAt == null }
 
-        val filteredPinned = when (sel.filter) {
-            TodoFilter.ALL -> allPinned
-            TodoFilter.OVERDUE -> pinnedOverdue
-            TodoFilter.TODAY -> pinnedToday
-            TodoFilter.CHECKLIST -> pinnedChecklist
+        val filteredPinned = allPinned.filter(::matchesFilter)
+        val filteredPending = allPending.filter(::matchesFilter)
+        val filteredCompleted = if (sel.filter == TodoFilter.ALL) allCompleted else emptyList()
+
+        val visibleIds = buildSet {
+            filteredPinned.forEach { add(it.entity.id) }
+            filteredPending.forEach { add(it.entity.id) }
+            filteredCompleted.forEach { add(it.entity.id) }
         }
-        val filteredOverdue = when (sel.filter) {
-            TodoFilter.ALL, TodoFilter.OVERDUE -> allOverdue
-            else -> emptyList()
-        }
-        val filteredToday = when (sel.filter) {
-            TodoFilter.ALL, TodoFilter.TODAY -> allToday
-            else -> emptyList()
-        }
-        val filteredUpcoming = when (sel.filter) {
-            TodoFilter.ALL -> allUpcoming
-            else -> emptyList()
-        }
-        val filteredChecklist = when (sel.filter) {
-            TodoFilter.ALL, TodoFilter.CHECKLIST -> allChecklist
-            else -> emptyList()
-        }
-        val filteredCompleted = when (sel.filter) {
-            TodoFilter.ALL -> allCompleted
-            else -> emptyList()
-        }
+        val activeSelectedIds = sel.selectedTodoIds.intersect(visibleIds)
 
         TodoListUiState(
             isLoading = false,
             filter = sel.filter,
             pinnedItems = filteredPinned,
-            overdueItems = filteredOverdue,
-            todayItems = filteredToday,
-            upcomingItems = filteredUpcoming,
-            checklistItems = filteredChecklist,
+            pendingItems = filteredPending,
             completedItems = filteredCompleted,
             expandedTodoIds = sel.expandedTodoIds,
             isCompletedSectionExpanded = sel.completedExpanded,
-            totalUncompletedCount = allPinned.size + allOverdue.size + allToday.size + allUpcoming.size + allChecklist.size,
-            overdueCount = allOverdue.size + pinnedOverdue.size,
-            todayCount = allToday.size + pinnedToday.size,
-            checklistCount = allChecklist.size + pinnedChecklist.size,
+            isSelectionMode = sel.isSelectionMode && visibleIds.isNotEmpty(),
+            selectedTodoIds = activeSelectedIds,
+            totalSelectableCount = visibleIds.size,
+            totalUncompletedCount = allUncompleted.size,
+            overdueCount = overdueCount,
+            todayCount = todayCount,
+            checklistCount = checklistCount,
             earliestCountdown = earliestCountdown
         )
     }.stateIn(
@@ -259,19 +248,88 @@ class TodoViewModel(
         selectionState.update { it.copy(completedExpanded = !it.completedExpanded) }
     }
 
+    fun enterSelectionMode(initialTodoId: Long) {
+        selectionState.update { current ->
+            current.copy(
+                isSelectionMode = true,
+                selectedTodoIds = current.selectedTodoIds + initialTodoId
+            )
+        }
+    }
+
+    fun toggleSelection(todoId: Long) {
+        selectionState.update { current ->
+            val next = if (todoId in current.selectedTodoIds) {
+                current.selectedTodoIds - todoId
+            } else {
+                current.selectedTodoIds + todoId
+            }
+            current.copy(
+                isSelectionMode = next.isNotEmpty(),
+                selectedTodoIds = next
+            )
+        }
+    }
+
+    fun toggleSelectAllVisible() {
+        val currentUi = uiState.value
+        val allVisibleIds = buildSet {
+            currentUi.pinnedItems.forEach { add(it.entity.id) }
+            currentUi.pendingItems.forEach { add(it.entity.id) }
+            currentUi.completedItems.forEach { add(it.entity.id) }
+        }
+        if (allVisibleIds.isEmpty()) return
+        selectionState.update { current ->
+            val nextSelected = if (current.selectedTodoIds.containsAll(allVisibleIds)) {
+                emptySet()
+            } else {
+                allVisibleIds
+            }
+            current.copy(
+                isSelectionMode = true,
+                selectedTodoIds = nextSelected
+            )
+        }
+    }
+
+    fun clearSelection() {
+        selectionState.update {
+            it.copy(isSelectionMode = false, selectedTodoIds = emptySet())
+        }
+    }
+
+    fun deleteSelectedTodos() {
+        val ids = uiState.value.selectedTodoIds.toList()
+        if (ids.isEmpty()) return
+        clearSelection()
+        viewModelScope.launch {
+            val deleted = todoRepository.deleteTodos(ids)
+            if (deleted.isNotEmpty()) {
+                lastBatchDeleteSnapshots = deleted
+                selectionState.update { it.copy(expandedTodoIds = it.expandedTodoIds - ids.toSet()) }
+                snackbarChannel.trySend(
+                    TodoSnackbarEvent(
+                        message = "已删除 ${deleted.size} 项待办",
+                        undoKind = TodoUndoKind.BATCH_DELETE
+                    )
+                )
+            }
+        }
+    }
+
     fun toggleTodoCompleted(todo: TodoItemEntity) {
         viewModelScope.launch {
             if (!todo.isCompleted) {
                 val snapshot = todoRepository.completeTodoAndAllSubtasks(todo.id)
                 if (snapshot != null) {
-                    lastUndoSnapshot = snapshot
+                    lastCompletionUndoSnapshot = snapshot
                     val subCount = snapshot.parseSubtasks().size
                     val msg = if (subCount > 0) {
                         "已完成「${snapshot.title}」（含 $subCount 项子任务）"
                     } else {
                         "已完成「${snapshot.title}」"
                     }
-                    snackbarChannel.trySend(TodoSnackbarEvent(message = msg, withUndo = true))
+                    snackbarChannel.trySend(TodoSnackbarEvent(message = msg, undoKind = TodoUndoKind.COMPLETION))
                 }
             } else {
                 todoRepository.reopenTodo(todo.id)
@@ -283,22 +341,31 @@ class TodoViewModel(
         viewModelScope.launch {
             val outcome = todoRepository.toggleSubtask(todoId, subtaskId) ?: return@launch
             if (outcome.autoCompletedParent) {
-                lastUndoSnapshot = outcome.previousSnapshot
+                lastCompletionUndoSnapshot = outcome.previousSnapshot
                 snackbarChannel.trySend(
                     TodoSnackbarEvent(
                         message = "「${outcome.previousSnapshot.title}」子任务已全部完成，自动归入已完成",
-                        withUndo = true
+                        undoKind = TodoUndoKind.COMPLETION
                     )
                 )
             }
         }
     }
 
-    fun undoLastCompletion() {
-        val snapshot = lastUndoSnapshot ?: return
-        lastUndoSnapshot = null
-        viewModelScope.launch {
-            todoRepository.restoreSnapshot(snapshot)
+    fun performUndo(kind: TodoUndoKind) {
+        when (kind) {
+            TodoUndoKind.COMPLETION -> {
+                val snapshot = lastCompletionUndoSnapshot ?: return
+                lastCompletionUndoSnapshot = null
+                viewModelScope.launch { todoRepository.restoreSnapshot(snapshot) }
+            }
+            TodoUndoKind.BATCH_DELETE -> {
+                val snapshots = lastBatchDeleteSnapshots
+                if (snapshots.isEmpty()) return
+                lastBatchDeleteSnapshots = emptyList()
+                viewModelScope.launch { todoRepository.restoreDeletedTodos(snapshots) }
+            }
+            TodoUndoKind.NONE -> Unit
         }
     }
 
@@ -314,6 +381,24 @@ class TodoViewModel(
         }
     }
 
+    /**
+     * 组内拖拽排序（仅限置顶或待完成分组，在常态与多选态下均可触发）。
+     */
+    fun reorderTodosInBucket(bucket: TodoSectionBucket, fromIndex: Int, toIndex: Int) {
+        if (bucket == TodoSectionBucket.COMPLETED) return
+        val currentList = when (bucket) {
+            TodoSectionBucket.PINNED -> uiState.value.pinnedItems
+            TodoSectionBucket.PENDING -> uiState.value.pendingItems
+            TodoSectionBucket.COMPLETED -> return
+        }
+        val reordered = reorderList(currentList, fromIndex, toIndex)
+        if (reordered == currentList) return
+        val orderedIds = reordered.map { it.entity.id }
+        viewModelScope.launch {
+            todoRepository.reorderTodosInGroup(orderedIds)
+        }
+    }
+
     fun reorderSubtasks(todoId: Long, fromIndex: Int, toIndex: Int) {
         viewModelScope.launch {
             todoRepository.reorderSubtasks(todoId, fromIndex, toIndex)
@@ -322,17 +407,32 @@ class TodoViewModel(
 
     fun deleteTodo(todo: TodoItemEntity) {
         viewModelScope.launch {
-            todoRepository.deleteTodo(todo.id)
-            selectionState.update { it.copy(expandedTodoIds = it.expandedTodoIds - todo.id) }
-            snackbarChannel.trySend(TodoSnackbarEvent(message = "已删除「${todo.title}」"))
+            val deleted = todoRepository.deleteTodos(listOf(todo.id))
+            if (deleted.isNotEmpty()) {
+                lastBatchDeleteSnapshots = deleted
+                selectionState.update { it.copy(expandedTodoIds = it.expandedTodoIds - todo.id) }
+                snackbarChannel.trySend(
+                    TodoSnackbarEvent(
+                        message = "已删除「${todo.title}」",
+                        undoKind = TodoUndoKind.BATCH_DELETE
+                    )
+                )
+            }
         }
     }
 
     fun triggerFiveSecondTest(todoId: Long): Boolean =
         alarmRescheduler.scheduleTodoTestTrigger(todoId, delayMs = 5_000L)
 
+    private fun isTodayFuture(item: TodoCardUiModel, zone: ZoneId, today: LocalDate): Boolean {
+        val ts = item.entity.reminderAt ?: return false
+        if (item.isOverdue) return false
+        return Instant.ofEpochMilli(ts).atZone(zone).toLocalDate() == today
+    }
+
     private fun mapToCardUiModel(
         entity: TodoItemEntity,
+        bucket: TodoSectionBucket,
         now: Long,
         zone: ZoneId,
         today: LocalDate
@@ -340,38 +440,8 @@ class TodoViewModel(
         val subtasks = entity.parseSubtasks()
         val doneSubs = subtasks.count { it.isCompleted }
         val reminderAt = entity.reminderAt
-
-        val bucket: TodoSectionBucket
-        val isOverdue: Boolean
-        val scheduleText: String?
-
-        if (entity.isCompleted) {
-            bucket = TodoSectionBucket.COMPLETED
-            isOverdue = false
-            scheduleText = reminderAt?.let { ts ->
-                formatAbsoluteSchedule(ts, zone, today)
-            }
-        } else if (entity.isPinned) {
-            bucket = TodoSectionBucket.PINNED
-            isOverdue = reminderAt != null && reminderAt < now
-            scheduleText = reminderAt?.let { ts ->
-                formatAbsoluteSchedule(ts, zone, today)
-            }
-        } else if (reminderAt == null) {
-            bucket = TodoSectionBucket.CHECKLIST
-            isOverdue = false
-            scheduleText = null
-        } else if (reminderAt < now) {
-            bucket = TodoSectionBucket.OVERDUE
-            isOverdue = true
-            scheduleText = formatAbsoluteSchedule(reminderAt, zone, today)
-        } else {
-            isOverdue = false
-            val targetZdt = Instant.ofEpochMilli(reminderAt).atZone(zone)
-            val targetDate = targetZdt.toLocalDate()
-            bucket = if (targetDate == today) TodoSectionBucket.TODAY else TodoSectionBucket.UPCOMING
-            scheduleText = formatAbsoluteSchedule(reminderAt, zone, today)
-        }
+        val isOverdue = !entity.isCompleted && reminderAt != null && reminderAt < now
+        val scheduleText = reminderAt?.let { formatAbsoluteSchedule(it, zone, today) }
 
         return TodoCardUiModel(
             entity = entity,

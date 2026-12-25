@@ -116,9 +116,15 @@ class TodoCascadeCompletionTest {
             syncFlow()
         }
 
-        override suspend fun updatePinned(id: Long, isPinned: Boolean, updatedAt: Long) {
+        override suspend fun updatePinned(id: Long, isPinned: Boolean, pinnedAt: Long?, sortOrder: Int, updatedAt: Long) {
             val cur = map[id] ?: return
-            map[id] = cur.copy(isPinned = isPinned, updatedAt = updatedAt)
+            map[id] = cur.copy(isPinned = isPinned, pinnedAt = pinnedAt, sortOrder = sortOrder, updatedAt = updatedAt)
+            syncFlow()
+        }
+
+        override suspend fun updateSortOrder(id: Long, sortOrder: Int, updatedAt: Long) {
+            val cur = map[id] ?: return
+            map[id] = cur.copy(sortOrder = sortOrder, updatedAt = updatedAt)
             syncFlow()
         }
 
@@ -131,6 +137,22 @@ class TodoCascadeCompletionTest {
         override suspend fun softDelete(id: Long, updatedAt: Long) {
             val cur = map[id] ?: return
             map[id] = cur.copy(isDeleted = true, updatedAt = updatedAt)
+            syncFlow()
+        }
+
+        override suspend fun softDeleteByIds(ids: List<Long>, updatedAt: Long) {
+            ids.forEach { id ->
+                val cur = map[id] ?: return@forEach
+                map[id] = cur.copy(isDeleted = true, updatedAt = updatedAt)
+            }
+            syncFlow()
+        }
+
+        override suspend fun restoreDeletedByIds(ids: List<Long>, updatedAt: Long) {
+            ids.forEach { id ->
+                val cur = map[id] ?: return@forEach
+                map[id] = cur.copy(isDeleted = false, updatedAt = updatedAt)
+            }
             syncFlow()
         }
 
@@ -297,5 +319,37 @@ class TodoCascadeCompletionTest {
 
         repo.setPinned(id, false)
         assertFalse(todoDao.getById(id)!!.isPinned)
+        assertNull(todoDao.getById(id)!!.pinnedAt)
+    }
+
+    @Test
+    fun `reorderTodosInGroup and batch delete with undo work cleanly`() = runTest {
+        val clock = MutableFakeClock(1_766_400_000_000L)
+        val todoDao = InMemoryTodoDao()
+        val rescheduler = FakeAlarmRescheduler()
+        val repo = TodoRepository(
+            todoDao = todoDao,
+            taskDao = EmptyFakeCronTaskDao(),
+            clock = clock,
+            alarmRescheduler = rescheduler
+        )
+        val id1 = repo.saveTodo(TodoItemEntity(title = "第一条", reminderAt = null)).getOrThrow()
+        val id2 = repo.saveTodo(TodoItemEntity(title = "第二条", reminderAt = null)).getOrThrow()
+        val id3 = repo.saveTodo(TodoItemEntity(title = "第三条", reminderAt = null)).getOrThrow()
+
+        repo.reorderTodosInGroup(listOf(id3, id1, id2))
+        assertEquals(10, todoDao.getById(id3)!!.sortOrder)
+        assertEquals(20, todoDao.getById(id1)!!.sortOrder)
+        assertEquals(30, todoDao.getById(id2)!!.sortOrder)
+
+        val deleted = repo.deleteTodos(listOf(id1, id3))
+        assertEquals(2, deleted.size)
+        assertNull(todoDao.getById(id1))
+        assertNull(todoDao.getById(id3))
+        assertNotNull(todoDao.getById(id2))
+
+        repo.restoreDeletedTodos(deleted)
+        assertNotNull(todoDao.getById(id1))
+        assertNotNull(todoDao.getById(id3))
     }
 }

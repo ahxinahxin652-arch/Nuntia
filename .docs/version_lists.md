@@ -4,6 +4,21 @@
 
 ---
 
+## v2.3.0（2026-12-25）· 中迭代
+### 新增（Added）
+- **待办组内长按拖拽排序与 Google Keep 增强版批量删除（`NuntiaReorderableSubtaskList` / `TodoScreen` / `TodoViewModel` / `TodoRepository`）**：
+  - 复用 `NuntiaReorderableSubtaskList` 并新增 `LocalNestedDragGuard` 嵌套手势仲裁，实现「置顶」与「待完成」组内长按无手柄浮起拖拽排序（`LONG_PRESS` + `CLOCK_TICK` 触觉反馈，与展开态子任务长按排序零冲突），松手固化 `sort_order` 持久化；「已完成」项不可拖拽排序；
+  - 落地 Google Keep 增强版双态长按交互（方案 M1 升级版）：常态下长按不松手直接拖动即排序，原地松手无缝进入多选批量删除模式（顶栏平滑切换为 `✕ 已选 N 项 · 全选 · 删除` 上下文栏，并自动隐藏右下角 `+` 按钮、支持系统返回键退出）；**在多选模式下依然支持随时长按「置顶 / 待完成」卡片拖拽排序**，边整理顺序边勾选批量清理，删除后支持底部 Snackbar 一键「撤销」恢复全部已删待办。
+- **待办三分组纯算法排序引擎与 Room v5 无损迁移（`TodoListSorter` / `NuntiaDatabase.MIGRATION_4_5` / `BackupModels`）**：
+  - 数据库无损升级至 v5（`todo_items` 新增 `pinned_at` 列并同步离线 JSON 备份兼容）；
+  - 实现极简三分组排序规则：「置顶」默认后置顶在上（`pinned_at DESC`），「待完成」采用方案 S1（有提醒按提醒时间升序优先，随时清单按创建时间倒序沉底，手工拖拽后稳定保留顺序），「已完成」按完成时间倒序（`completed_at DESC`）。
+
+### 优化（Changed）
+- **待办 Tab 分组标签极致精简与首屏密度提升（`TodoScreen` / `TodoViewModel`）**：
+  - 将原 6 个分散分组标签（已置顶 / 已逾期 / 今天 / 即将到来 / 随时清单 / 已完成）精简合并为 **「置顶 / 待完成 / 已完成」三大极简分组**（已逾期事项继续通过卡片红框与红字时间徽章强提醒），并微调卡片垂直内边距，使首屏展示容量大幅提升至 7–8 条。
+
+---
+
 ## v2.2.0（2026-12-24）· 中迭代
 ### 新增（Added）
 - **跨页面可复用「无手柄长按浮起拖拽排序」子任务组件（`NuntiaReorderableSubtaskList` / `TodoScreen` / `TodoEditorScreen`）**：
