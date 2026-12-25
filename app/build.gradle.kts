@@ -18,8 +18,8 @@ android {
         applicationId = "com.ahxin.nuntia"
         minSdk = 26
         targetSdk = 37
-        versionCode = 27
-        versionName = "2.3.2"
+        versionCode = 28
+        versionName = "2.3.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
