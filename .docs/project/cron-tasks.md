@@ -17,7 +17,7 @@
   - `app/src/main/java/com/ahxin/nuntia/core/database/CronTaskEntity.kt`（表 `cron_tasks`，唯一索引 `uuid`，联合索引 `is_enabled, is_deleted`）
   - `app/src/main/java/com/ahxin/nuntia/core/database/CronTaskDao.kt`、`TaskRepository.kt`、`Enums.kt`
 - **UI 与状态层**：
-  - 列表：`feature/cron/list/HomeScreen.kt` → `HomeViewModel.kt`（`HomeUiState`、`HomeTaskUiModel`）
+  - 列表：`feature/cron/list/HomeScreen.kt` → `HomeViewModel.kt`（`HomeUiState`、`HomeTaskUiModel`；任务卡片左滑揭示纯净执行频率面板，去除多余「触发频率」说明标签，含逗号的复合频率按逗号拆为两行呈现）
   - 编辑：`feature/cron/editor/TaskEditorScreen.kt` → `TaskEditorViewModel.kt`（`TaskEditorUiState`、`ReminderStylePreset`）
 
 ## 核心状态流转与跨组件链路

@@ -2,6 +2,7 @@ package com.ahxin.nuntia.feature.cron.list
 
 import com.ahxin.nuntia.core.database.CronTaskEntity
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -64,5 +65,20 @@ class HomeCountdownFormatTest {
         )
         val delayMs = HomeViewModel.computeNextTickDelayMs(minuteAlignedNow, listOf(task))
         assertTrue("Expected ~60s tick interval, got $delayMs", delayMs in 59_000L..60_500L)
+    }
+
+    @Test
+    fun `frequency summary splits on chinese or ascii comma into two clean lines`() {
+        val (firstCn, secondCn) = splitFrequencySummaryLines("周一至周五 09:30 至 18:30，每小时第 30 分")
+        assertEquals("周一至周五 09:30 至 18:30", firstCn)
+        assertEquals("每小时第 30 分", secondCn)
+
+        val (firstAscii, secondAscii) = splitFrequencySummaryLines("每天 08:00 至 22:00, 每 20 分钟")
+        assertEquals("每天 08:00 至 22:00", firstAscii)
+        assertEquals("每 20 分钟", secondAscii)
+
+        val (singleLine, none) = splitFrequencySummaryLines("每周五 10:00")
+        assertEquals("每周五 10:00", singleLine)
+        assertNull(none)
     }
 }

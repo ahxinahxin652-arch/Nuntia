@@ -12,7 +12,7 @@
   - `app/src/main/java/com/ahxin/nuntia/core/database/TodoDao.kt`、`TodoRepository.kt`（返回 `SubtaskToggleOutcome`）
 - **UI 与状态层**：
   - 列表：`feature/todo/list/TodoScreen.kt` → `TodoViewModel.kt`（`TodoListUiState`、`TodoCardUiModel`、`TodoCardUrgency`、`TodoFilter`、`TodoSectionBucket`（极简三分组：`PINNED` 置顶 / `PENDING` 待完成 / `COMPLETED` 已完成）、`TodoListSorter`、`TodoSnackbarEvent`；卡片严格 `68dp` 单行等高、子任务 `44dp` 单行等高，无提醒待办不显示多余副标题；四态边框区分逾期红 / 今日黄 / 远期淡蓝 / 无提醒灰；跨年提醒采用方案 T2 精简显示 `yyyy年MM月dd日`；多选顶栏精简为 `× 已选 N 项` + 垃圾箱图标并与常态顶栏等高叠层淡入淡出防跳动，多选点击勾选热区限定于卡片右侧 1/3 防误触，拖拽落位采用乐观键序 + `@Transaction` 原子事务彻底消除松手闪屏；拖拽排序激活时即时收起所有待办条并锁定禁止展开，开始拖动后永久清空展开态、松手不恢复，同时完整保留仅多选结束后恢复展开态的行为）
-  - 编辑：`feature/todo/editor/TodoEditorScreen.kt` → `TodoEditorViewModel.kt`（`TodoEditorUiState`，复用 `feature/cron/editor/ReminderStylePreset`、自研无缺陷 12 小时制表盘与 Google Keep Material 3 Expressive 互联形变「上午 / 下午」开关 `NuntiaTimePickerDialog`、`NuntiaReorderableSubtaskList` 无手柄长按拖拽排序与全站统一软键盘收起基础设施 `NuntiaInputController`，顶栏支持一键置顶切换）
+  - 编辑：`feature/todo/editor/TodoEditorScreen.kt` → `TodoEditorViewModel.kt`（`TodoEditorUiState`，复用 `feature/cron/editor/ReminderStylePreset`、自研纯表盘 12 小时制与 Google Keep Material 3 Expressive 互联形变「上午 / 下午」开关 `NuntiaTimePickerDialog`（已移除易卡顿闪屏的手动输入模式并紧贴 `280dp` 齐平对齐）、`NuntiaReorderableSubtaskList` 无手柄长按拖拽排序与全站统一软键盘收起基础设施 `NuntiaInputController`，顶栏支持一键置顶切换）
 
 ## 核心状态流转与跨组件链路
 

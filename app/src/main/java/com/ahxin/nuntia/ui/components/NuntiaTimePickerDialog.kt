@@ -1,9 +1,6 @@
 package com.ahxin.nuntia.ui.components
 
-import android.content.res.Configuration
 import android.view.HapticFeedbackConstants
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -15,15 +12,9 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.MutatorMutex
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -42,9 +33,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -54,8 +42,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePickerColors
 import androidx.compose.material3.TimePickerDefaults
 import androidx.compose.material3.TimePickerDialog
-import androidx.compose.material3.TimePickerDialogDefaults
-import androidx.compose.material3.TimePickerDisplayMode
 import androidx.compose.material3.TimePickerSelectionMode
 import androidx.compose.material3.TimePickerState
 import androidx.compose.material3.isPm
@@ -75,42 +61,29 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.center
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.center
 import androidx.compose.ui.unit.dp
-import androidx.core.os.ConfigurationCompat
 import com.ahxin.nuntia.ui.theme.AnimationLevel
 import com.ahxin.nuntia.ui.theme.LocalNuntiaMotion
 import kotlinx.coroutines.delay
@@ -135,7 +108,6 @@ private val DIAL_TRACK_WIDTH = 2.dp
 private val DIAL_CENTER_DOT_SIZE = 8.dp
 private val TIME_SELECTOR_WIDTH = 96.dp
 private val TIME_SELECTOR_HEIGHT = 80.dp
-private val TIME_INPUT_HEIGHT = 72.dp
 private val PERIOD_TOGGLE_WIDTH = 52.dp
 private val PERIOD_TOGGLE_GAP = 2.dp
 private val PERIOD_INNER_CORNER_RESTING = 8.dp
@@ -341,18 +313,17 @@ private data class TimePickerHapticSnapshot(
     val hour: Int,
     val minute: Int,
     val isPm: Boolean,
-    val selection: TimePickerSelectionMode,
-    val displayMode: TimePickerDisplayMode
+    val selection: TimePickerSelectionMode
 )
 
 /**
- * 完整复刻 Google Keep / Material 3 Expressive 规范的 12 小时制（上午 / 下午）时间选择弹窗。
+ * 完整复刻 Google Keep / Material 3 Expressive 规范的 12 小时制（上午 / 下午）纯表盘时间选择弹窗。
  *
- * @description 基于官方 `TimePickerDialog` 容器与自研无缺陷 12 小时制表盘/键盘输入视图构建：
- * 1. 单一不可变 `Animatable` 指针状态机，彻底修复 Material 3 1.4.0 切换上午/下午后表盘指针完全失灵的问题；
- * 2. 完整复刻 Google Keep Material 3 Expressive 竖排互联「上午 / 下午」开关：选中态弹簧形变为全胶囊药丸，未选中态呈现外圆内微弧互联半胶囊，按下时内角收紧至 `4dp` 并伴随弹性互联挤压回弹；
- * 3. 保留表盘最短弧平滑回弹、离屏 `BlendMode` 数字反色、选完小时自动切分钟及原生触觉反馈（刻度步进 `CLOCK_TICK`，模式与上下午切换 `CONTEXT_CLICK`）；
- * 4. 支持表盘/键盘输入丝滑切换，键盘模式下点击空白处、切回表盘或确认/取消时自动收起软键盘。
+ * @description 基于官方 `TimePickerDialog` 容器与自研无缺陷 12 小时制表盘构建：
+ * 1. 专注流畅表盘选时体验（去除易引起切换卡顿与闪屏的手动键盘输入模式），紧贴 `280dp` 内容宽度使顶部「选择时间」标题与小时框左缘、操作栏与上下午开关右缘严格齐平；
+ * 2. 单一不可变 `Animatable` 指针状态机，彻底修复切换上午/下午后表盘指针失灵问题；
+ * 3. 完整复刻 Google Keep Material 3 Expressive 竖排互联「上午 / 下午」开关：选中态弹簧形变为全胶囊药丸，未选中态呈现外圆内微弧互联半胶囊，按下时内角收紧至 `4dp` 并伴随弹性互联挤压回弹；
+ * 4. 保留表盘最短弧平滑回弹、离屏 `BlendMode` 数字反色、选完小时自动切分钟及原生触觉反馈（刻度步进 `CLOCK_TICK`，小时/分钟与上下午切换 `CONTEXT_CLICK`）。
  * @author Ahxin
  * @date 2026-12-25
  */
@@ -369,25 +340,7 @@ fun NuntiaTimePickerDialog(
         initialMinute = initialMinute.coerceIn(0, 59),
         is24Hour = false
     )
-    var displayMode by remember { mutableStateOf(TimePickerDisplayMode.Picker) }
-
     val view = LocalView.current
-    val motion = LocalNuntiaMotion.current
-    val baseContext = LocalContext.current
-    val baseConfiguration = LocalConfiguration.current
-
-    // 保证无论设备系统语言为何，弹窗内部标题与按钮均统一显示简体中文标签
-    val zhCnContext = remember(baseContext, baseConfiguration) {
-        val currentLocale = ConfigurationCompat.getLocales(baseConfiguration).get(0) ?: Locale.getDefault()
-        if (currentLocale.language.equals("zh", ignoreCase = true)) {
-            baseContext
-        } else {
-            val zhConfig = Configuration(baseConfiguration).apply {
-                setLocale(Locale.SIMPLIFIED_CHINESE)
-            }
-            baseContext.createConfigurationContext(zhConfig)
-        }
-    }
 
     // 与 Google Keep / 原生 Material 时钟对齐的细腻触觉反馈（跳过首帧初始化避免打开即震动）
     LaunchedEffect(timePickerState, view) {
@@ -397,8 +350,7 @@ fun NuntiaTimePickerDialog(
                 hour = timePickerState.hour,
                 minute = timePickerState.minute,
                 isPm = timePickerState.isPm,
-                selection = timePickerState.selection,
-                displayMode = displayMode
+                selection = timePickerState.selection
             )
         }.collect { current ->
             val prev = previous
@@ -406,15 +358,11 @@ fun NuntiaTimePickerDialog(
             if (prev == null) return@collect
 
             when {
-                current.displayMode != prev.displayMode -> {
-                    view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
-                }
                 current.isPm != prev.isPm -> {
                     // 切换上午/下午时会同步改写 hour ± 12，此处仅触发单次轻脆点击震感，不与刻度震动叠加
                     view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
                 }
-                (current.hour != prev.hour || current.minute != prev.minute) &&
-                    current.displayMode == TimePickerDisplayMode.Picker -> {
+                current.hour != prev.hour || current.minute != prev.minute -> {
                     view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                 }
                 current.selection != prev.selection -> {
@@ -445,109 +393,30 @@ fun NuntiaTimePickerDialog(
         onDismissRequest = onDismissRequest,
         containerColor = MaterialTheme.colorScheme.surface,
         title = {
-            CompositionLocalProvider(LocalContext provides zhCnContext) {
-                TimePickerDialogDefaults.Title(displayMode = displayMode)
-            }
-        },
-        modeToggleButton = {
-            val dialogFocusManager = LocalFocusManager.current
-            val dialogKeyboard = LocalSoftwareKeyboardController.current
-            CompositionLocalProvider(LocalContext provides zhCnContext) {
-                TimePickerDialogDefaults.DisplayModeToggle(
-                    onDisplayModeChange = {
-                        if (displayMode == TimePickerDisplayMode.Input) {
-                            dialogFocusManager.clearFocus(force = true)
-                            dialogKeyboard?.hide()
-                            displayMode = TimePickerDisplayMode.Picker
-                        } else {
-                            displayMode = TimePickerDisplayMode.Input
-                        }
-                    },
-                    displayMode = displayMode
-                )
-            }
+            Text(
+                text = "选择时间",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 20.dp)
+            )
         },
         dismissButton = {
-            val dialogFocusManager = LocalFocusManager.current
-            val dialogKeyboard = LocalSoftwareKeyboardController.current
-            TextButton(
-                onClick = {
-                    dialogFocusManager.clearFocus(force = true)
-                    dialogKeyboard?.hide()
-                    onDismissRequest()
-                }
-            ) {
+            TextButton(onClick = onDismissRequest) {
                 Text("取消")
             }
         },
         confirmButton = {
-            val dialogFocusManager = LocalFocusManager.current
-            val dialogKeyboard = LocalSoftwareKeyboardController.current
-            TextButton(
-                onClick = {
-                    dialogFocusManager.clearFocus(force = true)
-                    dialogKeyboard?.hide()
-                    onConfirm(timePickerState.hour, timePickerState.minute)
-                }
-            ) {
+            TextButton(onClick = { onConfirm(timePickerState.hour, timePickerState.minute) }) {
                 Text("确定")
             }
         }
     ) {
-        val dialogFocusManager = LocalFocusManager.current
-        val dialogKeyboard = LocalSoftwareKeyboardController.current
-        val blankTapModifier = if (displayMode == TimePickerDisplayMode.Input) {
-            Modifier.clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = {
-                    dialogFocusManager.clearFocus(force = true)
-                    dialogKeyboard?.hide()
-                }
-            )
-        } else {
-            Modifier
-        }
-
-        val transitionSpec: () -> ContentTransform = {
-            if (motion.level == AnimationLevel.NONE) {
-                fadeIn(tween(0)) togetherWith fadeOut(tween(0))
-            } else {
-                (fadeIn(tween(motion.screenFadeMs, easing = FastOutSlowInEasing)) +
-                    scaleIn(
-                        initialScale = 0.96f,
-                        animationSpec = tween(motion.screenFadeMs, easing = FastOutSlowInEasing)
-                    )) togetherWith
-                    fadeOut(tween((motion.screenFadeMs * 0.7f).toInt().coerceAtLeast(45), easing = FastOutSlowInEasing))
-            }
-        }
-
-        CompositionLocalProvider(LocalContext provides zhCnContext) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .then(blankTapModifier),
-                contentAlignment = Alignment.Center
-            ) {
-                AnimatedContent(
-                    targetState = displayMode,
-                    transitionSpec = { transitionSpec() },
-                    label = "timePickerDisplayMode"
-                ) { mode ->
-                    if (mode == TimePickerDisplayMode.Picker) {
-                        NuntiaDialTimePicker(
-                            state = timePickerState,
-                            colors = colors
-                        )
-                    } else {
-                        NuntiaKeyboardTimeInput(
-                            state = timePickerState,
-                            colors = colors
-                        )
-                    }
-                }
-            }
-        }
+        // 不使用 fillMaxWidth() 拉伸弹窗，令 TimePickerDialog 紧贴 280dp 内容宽度，
+        // 保证「选择时间」左缘与小时框左缘、底部按钮右缘与「上午/下午」右缘严格齐平
+        NuntiaDialTimePicker(
+            state = timePickerState,
+            colors = colors
+        )
     }
 }
 
@@ -1119,216 +988,5 @@ private fun ClockDialCircularLayout(
                 placeable.place(x, y)
             }
         }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun NuntiaKeyboardTimeInput(
-    state: TimePickerState,
-    colors: TimePickerColors
-) {
-    val twelveHour = formatTwelveHourTime(state.hour, state.minute)
-    var hourField by remember {
-        val text = "%02d".format(Locale.ROOT, twelveHour.hour12)
-        mutableStateOf(TextFieldValue(text = text, selection = TextRange(text.length)))
-    }
-    var minuteField by remember {
-        val text = "%02d".format(Locale.ROOT, state.minute)
-        mutableStateOf(TextFieldValue(text = text, selection = TextRange(text.length)))
-    }
-
-    val hourFocusRequester = remember { FocusRequester() }
-    val minuteFocusRequester = remember { FocusRequester() }
-    val focusManager = LocalFocusManager.current
-    val keyboardController = LocalSoftwareKeyboardController.current
-
-    LaunchedEffect(state.selection) {
-        if (state.selection == TimePickerSelectionMode.Hour) {
-            hourFocusRequester.requestFocus()
-        } else {
-            minuteFocusRequester.requestFocus()
-        }
-    }
-
-    Row(
-        modifier = Modifier.padding(bottom = 24.dp),
-        verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.Center
-    ) {
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            Row(verticalAlignment = Alignment.Top) {
-                NuntiaTimeNumberField(
-                    value = hourField,
-                    supportingLabel = "小时",
-                    selected = state.selection == TimePickerSelectionMode.Hour,
-                    colors = colors,
-                    focusRequester = hourFocusRequester,
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Number,
-                        imeAction = ImeAction.Next
-                    ),
-                    keyboardActions = KeyboardActions(
-                        onNext = { state.selection = TimePickerSelectionMode.Minute }
-                    ),
-                    onFocusGained = {
-                        state.selection = TimePickerSelectionMode.Hour
-                        hourField = hourField.copy(selection = TextRange(0, hourField.text.length))
-                    },
-                    onValueChange = { incoming ->
-                        val digits = incoming.text.filter { it.isDigit() }.take(2)
-                        if (digits.isEmpty()) {
-                            hourField = incoming.copy(text = "", selection = TextRange(0))
-                            return@NuntiaTimeNumberField
-                        }
-                        val parsed = digits.toIntOrNull() ?: return@NuntiaTimeNumberField
-                        if (parsed > 12) return@NuntiaTimeNumberField
-                        hourField = incoming.copy(
-                            text = digits,
-                            selection = TextRange(digits.length)
-                        )
-                        if (parsed in 1..12) {
-                            state.hour = resolveHour24(parsed % 12, state.isPm)
-                            if (digits.length == 2 || parsed >= 2) {
-                                state.selection = TimePickerSelectionMode.Minute
-                            }
-                        }
-                    }
-                )
-
-                Box(
-                    modifier = Modifier.size(DISPLAY_SEPARATOR_WIDTH, TIME_INPUT_HEIGHT),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = ":",
-                        style = MaterialTheme.typography.displayLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        textAlign = TextAlign.Center
-                    )
-                }
-
-                NuntiaTimeNumberField(
-                    value = minuteField,
-                    supportingLabel = "分钟",
-                    selected = state.selection == TimePickerSelectionMode.Minute,
-                    colors = colors,
-                    focusRequester = minuteFocusRequester,
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Number,
-                        imeAction = ImeAction.Done
-                    ),
-                    keyboardActions = KeyboardActions(
-                        onDone = {
-                            focusManager.clearFocus(force = true)
-                            keyboardController?.hide()
-                        }
-                    ),
-                    onFocusGained = {
-                        state.selection = TimePickerSelectionMode.Minute
-                        minuteField = minuteField.copy(selection = TextRange(0, minuteField.text.length))
-                    },
-                    onValueChange = { incoming ->
-                        val digits = incoming.text.filter { it.isDigit() }.take(2)
-                        if (digits.isEmpty()) {
-                            minuteField = incoming.copy(text = "", selection = TextRange(0))
-                            state.minute = 0
-                            return@NuntiaTimeNumberField
-                        }
-                        val parsed = digits.toIntOrNull() ?: return@NuntiaTimeNumberField
-                        if (parsed > 59) return@NuntiaTimeNumberField
-                        minuteField = incoming.copy(
-                            text = digits,
-                            selection = TextRange(digits.length)
-                        )
-                        state.minute = parsed
-                    }
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.width(PERIOD_TOGGLE_MARGIN))
-
-        NuntiaExpressivePeriodToggle(
-            isPm = state.isPm,
-            totalHeight = TIME_INPUT_HEIGHT,
-            colors = colors,
-            onSelectPm = { targetPm ->
-                if (state.isPm != targetPm) {
-                    state.hour = togglePeriodHour(state.hour, targetPm)
-                }
-            }
-        )
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun NuntiaTimeNumberField(
-    value: TextFieldValue,
-    supportingLabel: String,
-    selected: Boolean,
-    colors: TimePickerColors,
-    focusRequester: FocusRequester,
-    keyboardOptions: KeyboardOptions,
-    keyboardActions: KeyboardActions,
-    onFocusGained: () -> Unit,
-    onValueChange: (TextFieldValue) -> Unit
-) {
-    val containerColor = if (selected) {
-        colors.timeSelectorSelectedContainerColor
-    } else {
-        colors.timeSelectorUnselectedContainerColor
-    }
-    val contentColor = if (selected) {
-        colors.timeSelectorSelectedContentColor
-    } else {
-        colors.timeSelectorUnselectedContentColor
-    }
-    val border = if (selected) {
-        BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
-    } else {
-        null
-    }
-
-    Column(horizontalAlignment = Alignment.Start) {
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = containerColor,
-            border = border,
-            modifier = Modifier.size(TIME_SELECTOR_WIDTH, TIME_INPUT_HEIGHT)
-        ) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                BasicTextField(
-                    value = value,
-                    onValueChange = onValueChange,
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.displayMedium.copy(
-                        color = contentColor,
-                        textAlign = TextAlign.Center
-                    ),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    keyboardOptions = keyboardOptions,
-                    keyboardActions = keyboardActions,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .focusRequester(focusRequester)
-                        .onFocusChanged { focusState ->
-                            if (focusState.isFocused) {
-                                onFocusGained()
-                            }
-                        }
-                )
-            }
-        }
-        Spacer(modifier = Modifier.height(7.dp))
-        Text(
-            text = supportingLabel,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
     }
 }

@@ -37,7 +37,6 @@ import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.PauseCircleOutline
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.PlayCircleOutline
-import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -353,7 +352,24 @@ fun HomeScreen(
 }
 
 /**
- * 极简双行任务卡片（方案 1：标题左置提醒图标 + 标题下轻胶囊倒计时 + 左滑无过冲揭示完整触发频率）。
+ * 将含中文/英文逗号的 Cron 执行频率描述拆分为两行（如「周一至周五 09:30 至 18:30，每小时第 30 分」拆为两行）；
+ * 不含逗号时保持单行展示。
+ */
+internal fun splitFrequencySummaryLines(summary: String): Pair<String, String?> {
+    val trimmed = summary.trim()
+    val commaIndex = trimmed.indexOfFirst { it == '，' || it == ',' }
+    if (commaIndex < 0) return trimmed to null
+    val firstLine = trimmed.substring(0, commaIndex).trim()
+    val secondLine = trimmed.substring(commaIndex + 1).trim().takeIf { it.isNotEmpty() }
+    return if (firstLine.isEmpty()) {
+        (secondLine ?: trimmed) to null
+    } else {
+        firstLine to secondLine
+    }
+}
+
+/**
+ * 极简双行任务卡片（方案 1：标题左置提醒图标 + 标题下轻胶囊倒计时 + 左滑无过冲揭示精简执行频率）。
  */
 @Composable
 private fun MinimalTaskCard(
@@ -368,7 +384,7 @@ private fun MinimalTaskCard(
     val motion = LocalNuntiaMotion.current
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
-    val revealWidthPx = with(density) { 188.dp.toPx() }
+    val revealWidthPx = with(density) { 200.dp.toPx() }
     val snapDurationMs = when (motion.level) {
         AnimationLevel.NONE -> 0
         AnimationLevel.FAST -> 130
@@ -431,7 +447,10 @@ private fun MinimalTaskCard(
             .height(IntrinsicSize.Min)
             .clip(RoundedCornerShape(20.dp))
     ) {
-        // 底层右侧：柔和触发频率展示面板（左滑揭示，完整呈现最多 2 行中文频率）
+        // 底层右侧：纯净执行频率展示面板（去除「触发频率」说明，含逗号的复合频率按逗号拆为清晰两行）
+        val (frequencyPrimaryLine, frequencySecondaryLine) = remember(item.semanticSummary) {
+            splitFrequencySummaryLines(item.semanticSummary)
+        }
         Surface(
             shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
@@ -443,40 +462,34 @@ private fun MinimalTaskCard(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(end = 16.dp),
+                    .padding(end = 14.dp),
                 contentAlignment = Alignment.CenterEnd
             ) {
                 Column(
-                    modifier = Modifier.width(164.dp),
+                    modifier = Modifier.width(176.dp),
                     horizontalAlignment = Alignment.End,
                     verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Repeat,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(12.dp)
-                        )
-                        Text(
-                            text = "触发频率",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
                     Text(
-                        text = item.semanticSummary,
+                        text = frequencyPrimaryLine,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.Medium,
                         textAlign = TextAlign.End,
-                        maxLines = 2,
+                        maxLines = if (frequencySecondaryLine != null) 1 else 2,
                         overflow = TextOverflow.Ellipsis
                     )
+                    if (frequencySecondaryLine != null) {
+                        Text(
+                            text = frequencySecondaryLine,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.End,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }
