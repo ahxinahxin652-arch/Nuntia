@@ -47,6 +47,45 @@ enum class TodoSectionBucket(val title: String) {
 }
 
 /**
+ * 待办卡片四态紧迫度配色枚举。
+ */
+enum class TodoCardUrgency {
+    OVERDUE,
+    TODAY,
+    FUTURE,
+    NONE,
+    COMPLETED
+}
+
+/**
+ * 格式化待办列表卡片上的提醒时间徽章（方案 T2）：
+ * - 非当前年份：精简展示 `yyyy年MM月dd日`（如 `2013年05月08日`、`2033年05月18日`），清爽绝不截断；
+ * - 当前年份内：展示 `今天/昨天/明天/后天/MM月dd日 + 上午/下午 hh:mm`。
+ */
+fun formatTodoScheduleBadge(
+    timestampMs: Long,
+    zone: ZoneId,
+    today: LocalDate
+): String {
+    val zdt = Instant.ofEpochMilli(timestampMs).atZone(zone)
+    val targetDate = zdt.toLocalDate()
+    if (targetDate.year != today.year) {
+        return targetDate.format(TODO_CROSS_YEAR_FMT)
+    }
+    val timeLabel = formatTwelveHourTime(zdt.hour, zdt.minute).fullLabel
+    return when (targetDate) {
+        today -> "今天 $timeLabel"
+        today.minusDays(1) -> "昨天 $timeLabel"
+        today.plusDays(1) -> "明天 $timeLabel"
+        today.plusDays(2) -> "后天 $timeLabel"
+        else -> "${targetDate.format(TODO_MONTH_DAY_FMT)} $timeLabel"
+    }
+}
+
+private val TODO_CROSS_YEAR_FMT = DateTimeFormatter.ofPattern("yyyy年MM月dd日")
+private val TODO_MONTH_DAY_FMT = DateTimeFormatter.ofPattern("MM月dd日")
+
+/**
  * 单条待办卡片 UI 渲染模型。
  */
 data class TodoCardUiModel(
@@ -55,6 +94,7 @@ data class TodoCardUiModel(
     val completedSubtaskCount: Int,
     val totalSubtaskCount: Int,
     val bucket: TodoSectionBucket,
+    val urgency: TodoCardUrgency,
     val isOverdue: Boolean,
     val scheduleBadgeText: String?
 )
@@ -126,7 +166,6 @@ class TodoViewModel(
 ) : ViewModel() {
 
     companion object {
-        private val MONTH_DAY_FMT = DateTimeFormatter.ofPattern("MM月dd日")
         private const val MINUTE_MS = 60_000L
         private const val BOUNDARY_PAD_MS = 150L
     }
@@ -441,7 +480,14 @@ class TodoViewModel(
         val doneSubs = subtasks.count { it.isCompleted }
         val reminderAt = entity.reminderAt
         val isOverdue = !entity.isCompleted && reminderAt != null && reminderAt < now
-        val scheduleText = reminderAt?.let { formatAbsoluteSchedule(it, zone, today) }
+        val urgency = when {
+            entity.isCompleted -> TodoCardUrgency.COMPLETED
+            reminderAt == null -> TodoCardUrgency.NONE
+            isOverdue -> TodoCardUrgency.OVERDUE
+            Instant.ofEpochMilli(reminderAt).atZone(zone).toLocalDate() == today -> TodoCardUrgency.TODAY
+            else -> TodoCardUrgency.FUTURE
+        }
+        val scheduleText = reminderAt?.let { formatTodoScheduleBadge(it, zone, today) }
 
         return TodoCardUiModel(
             entity = entity,
@@ -449,6 +495,7 @@ class TodoViewModel(
             completedSubtaskCount = doneSubs,
             totalSubtaskCount = subtasks.size,
             bucket = bucket,
+            urgency = urgency,
             isOverdue = isOverdue,
             scheduleBadgeText = scheduleText
         )
@@ -477,18 +524,6 @@ class TodoViewModel(
         val untilNextMinute = (MINUTE_MS - (nowMillis % MINUTE_MS)) + BOUNDARY_PAD_MS
         val untilMidnight = (nextMidnight - nowMillis) + BOUNDARY_PAD_MS
         return minOf(untilDue, untilNextMinute, untilMidnight).coerceIn(500L, MINUTE_MS + BOUNDARY_PAD_MS)
-    }
-
-    private fun formatAbsoluteSchedule(timestampMs: Long, zone: ZoneId, today: LocalDate): String {
-        val zdt = Instant.ofEpochMilli(timestampMs).atZone(zone)
-        val timeLabel = formatTwelveHourTime(zdt.hour, zdt.minute).fullLabel
-        return when (zdt.toLocalDate()) {
-            today -> "今天 $timeLabel"
-            today.minusDays(1) -> "昨天 $timeLabel"
-            today.plusDays(1) -> "明天 $timeLabel"
-            today.plusDays(2) -> "后天 $timeLabel"
-            else -> "${zdt.format(MONTH_DAY_FMT)} $timeLabel"
-        }
     }
 
     private fun formatFutureCountdown(deltaMs: Long): String {

@@ -11,7 +11,7 @@
   - `app/src/main/java/com/ahxin/nuntia/core/database/TodoItemEntity.kt`（表 `todo_items`，内含 `@Serializable data class TodoSubtask` 序列化至 `subtasks_json`）
   - `app/src/main/java/com/ahxin/nuntia/core/database/TodoDao.kt`、`TodoRepository.kt`（返回 `SubtaskToggleOutcome`）
 - **UI 与状态层**：
-  - 列表：`feature/todo/list/TodoScreen.kt` → `TodoViewModel.kt`（`TodoListUiState`、`TodoCardUiModel`、`TodoFilter`、`TodoSectionBucket`（极简三分组：`PINNED` 置顶 / `PENDING` 待完成 / `COMPLETED` 已完成）、`TodoListSorter`、`TodoSnackbarEvent`，提醒时间统一按中文 12 小时制「上午 / 下午 hh:mm」展示；支持 Google Keep 增强版长按双态：长按不松手直接组内拖拽排序，原地松手进多选批量删除，多选态下仍可长按排序并支持一键撤销）
+  - 列表：`feature/todo/list/TodoScreen.kt` → `TodoViewModel.kt`（`TodoListUiState`、`TodoCardUiModel`、`TodoCardUrgency`、`TodoFilter`、`TodoSectionBucket`（极简三分组：`PINNED` 置顶 / `PENDING` 待完成 / `COMPLETED` 已完成）、`TodoListSorter`、`TodoSnackbarEvent`；卡片严格 `68dp` 单行等高、子任务 `44dp` 单行等高，无提醒待办不显示多余副标题；四态边框区分逾期红 / 今日黄 / 远期淡蓝 / 无提醒灰；跨年提醒采用方案 T2 精简显示 `yyyy年MM月dd日`；支持 Google Keep 增强版长按双态：长按不松手直接组内拖拽排序，原地松手进多选批量删除，多选态下仍可长按排序并支持一键撤销）
   - 编辑：`feature/todo/editor/TodoEditorScreen.kt` → `TodoEditorViewModel.kt`（`TodoEditorUiState`，复用 `feature/cron/editor/ReminderStylePreset`、Google Keep 风格 12 小时制 `NuntiaTimePickerDialog`、`NuntiaReorderableSubtaskList` 无手柄长按拖拽排序与全站统一软键盘收起基础设施 `NuntiaInputController`，顶栏支持一键置顶切换）
 
 ## 核心状态流转与跨组件链路

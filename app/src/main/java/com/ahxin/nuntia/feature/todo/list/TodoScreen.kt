@@ -77,6 +77,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
@@ -95,7 +96,11 @@ import com.ahxin.nuntia.ui.components.NuntiaTabTopBar
 import com.ahxin.nuntia.ui.theme.AnimationLevel
 import com.ahxin.nuntia.ui.theme.LocalNuntiaMotion
 import com.ahxin.nuntia.ui.theme.StatusError
+import com.ahxin.nuntia.ui.theme.StatusSkyBlue
+import com.ahxin.nuntia.ui.theme.StatusSkyBlueTextLight
 import com.ahxin.nuntia.ui.theme.StatusSuccess
+import com.ahxin.nuntia.ui.theme.StatusWarning
+import com.ahxin.nuntia.ui.theme.StatusWarningTextLight
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 
@@ -889,7 +894,10 @@ private fun TodoAccordionCard(
     val cardBorder = when {
         isDragging -> null // 拖拽期由外层 NuntiaReorderableSubtaskList 统一渲染主色描边与投影
         isSelected -> BorderStroke(1.4.dp, MaterialTheme.colorScheme.primary)
-        item.isOverdue -> BorderStroke(1.dp, StatusError.copy(alpha = 0.35f))
+        item.urgency == TodoCardUrgency.OVERDUE -> BorderStroke(1.1.dp, StatusError.copy(alpha = 0.48f))
+        item.urgency == TodoCardUrgency.TODAY -> BorderStroke(1.1.dp, StatusWarning.copy(alpha = 0.58f))
+        item.urgency == TodoCardUrgency.FUTURE -> BorderStroke(1.1.dp, StatusSkyBlue.copy(alpha = 0.52f))
+        item.urgency == TodoCardUrgency.NONE -> BorderStroke(0.8.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f))
         else -> null
     }
 
@@ -959,12 +967,14 @@ private fun TodoCardBodyContent(
     }
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        // 主卡片头部行：左侧大热区勾选框（多选态自动切为批量方形框）+ 标题与时间徽章 + 子任务胶囊与更多菜单
+        // 主卡片头部行：严格锁定 68dp 统一高度（对齐任务卡片节奏），标题强制单行省略，无提醒待办不显示多余副标题
+        val isDarkSurface = MaterialTheme.colorScheme.surface.luminance() < 0.5f
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .height(68.dp)
                 .then(rowClickModifier)
-                .padding(start = 8.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+                .padding(start = 8.dp, end = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
@@ -979,7 +989,7 @@ private fun TodoCardBodyContent(
                 } else {
                     TodoRoundCheckbox(
                         checked = todo.isCompleted,
-                        isOverdue = item.isOverdue
+                        urgency = item.urgency
                     )
                 }
             }
@@ -988,7 +998,7 @@ private fun TodoCardBodyContent(
 
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Text(
                     text = todo.title,
@@ -999,57 +1009,51 @@ private fun TodoCardBodyContent(
                         MaterialTheme.colorScheme.onSurface
                     },
                     textDecoration = if (todo.isCompleted) TextDecoration.LineThrough else TextDecoration.None,
-                    maxLines = 2,
+                    maxLines = 1,
+                    softWrap = false,
                     overflow = TextOverflow.Ellipsis
                 )
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    if (item.scheduleBadgeText != null) {
-                        val badgeBg = when {
-                            item.isOverdue -> StatusError.copy(alpha = 0.13f)
-                            todo.isCompleted -> MaterialTheme.colorScheme.surfaceVariant
-                            else -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
-                        }
-                        val badgeFg = when {
-                            item.isOverdue -> StatusError
-                            todo.isCompleted -> MaterialTheme.colorScheme.onSurfaceVariant
-                            else -> MaterialTheme.colorScheme.primary
-                        }
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(badgeBg)
-                                .padding(horizontal = 7.dp, vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = when (todo.uiMode) {
-                                    ReminderUiMode.FULLSCREEN_FLASH -> Icons.Rounded.Alarm
-                                    ReminderUiMode.TRANSIENT_OVERLAY -> Icons.Rounded.PictureInPictureAlt
-                                    ReminderUiMode.NONE -> Icons.Rounded.NotificationsNone
-                                },
-                                contentDescription = null,
-                                tint = badgeFg,
-                                modifier = Modifier.size(12.dp)
-                            )
-                            Text(
-                                text = item.scheduleBadgeText,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = badgeFg,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    } else {
+                if (item.scheduleBadgeText != null) {
+                    val badgeBg = when (item.urgency) {
+                        TodoCardUrgency.OVERDUE -> StatusError.copy(alpha = 0.13f)
+                        TodoCardUrgency.TODAY -> StatusWarning.copy(alpha = 0.15f)
+                        TodoCardUrgency.FUTURE -> StatusSkyBlue.copy(alpha = 0.15f)
+                        TodoCardUrgency.NONE, TodoCardUrgency.COMPLETED -> MaterialTheme.colorScheme.surfaceVariant
+                    }
+                    val badgeFg = when (item.urgency) {
+                        TodoCardUrgency.OVERDUE -> StatusError
+                        TodoCardUrgency.TODAY -> if (isDarkSurface) StatusWarning else StatusWarningTextLight
+                        TodoCardUrgency.FUTURE -> if (isDarkSurface) StatusSkyBlue else StatusSkyBlueTextLight
+                        TodoCardUrgency.NONE, TodoCardUrgency.COMPLETED -> MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                    Row(
+                        modifier = Modifier
+                            .height(20.dp)
+                            .clip(RoundedCornerShape(7.dp))
+                            .background(badgeBg)
+                            .padding(horizontal = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = when (todo.uiMode) {
+                                ReminderUiMode.FULLSCREEN_FLASH -> Icons.Rounded.Alarm
+                                ReminderUiMode.TRANSIENT_OVERLAY -> Icons.Rounded.PictureInPictureAlt
+                                ReminderUiMode.NONE -> Icons.Rounded.NotificationsNone
+                            },
+                            contentDescription = null,
+                            tint = badgeFg,
+                            modifier = Modifier.size(12.dp)
+                        )
                         Text(
-                            text = if (item.totalSubtaskCount > 0) "纯核对清单" else "随时清单",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            text = item.scheduleBadgeText,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = badgeFg,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -1200,7 +1204,7 @@ private fun TodoCardBodyContent(
 }
 
 /**
- * 独立圆角底色 + 46dp 舒适触控高度的子任务单行组件，上下间距 8dp 彻底消除挤在一起误点。
+ * 独立圆角底色 + 严格 44dp 单行等高的子任务行组件，上下间距 8dp 彻底消除挤在一起误点与高低参差。
  */
 @Composable
 private fun SpacedSubtaskItemRow(
@@ -1217,11 +1221,11 @@ private fun SpacedSubtaskItemRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 46.dp)
+            .height(44.dp)
             .clip(RoundedCornerShape(13.dp))
             .background(bgColor)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -1261,6 +1265,9 @@ private fun SpacedSubtaskItemRow(
                 MaterialTheme.colorScheme.onSurface
             },
             textDecoration = if (subtask.isCompleted) TextDecoration.LineThrough else TextDecoration.None,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
     }
@@ -1269,12 +1276,14 @@ private fun SpacedSubtaskItemRow(
 @Composable
 private fun TodoRoundCheckbox(
     checked: Boolean,
-    isOverdue: Boolean
+    urgency: TodoCardUrgency
 ) {
     val ringColor = when {
         checked -> StatusSuccess
-        isOverdue -> StatusError
-        else -> MaterialTheme.colorScheme.primary
+        urgency == TodoCardUrgency.OVERDUE -> StatusError
+        urgency == TodoCardUrgency.TODAY -> StatusWarning
+        urgency == TodoCardUrgency.FUTURE -> StatusSkyBlue
+        else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
     }
     Box(
         modifier = Modifier
